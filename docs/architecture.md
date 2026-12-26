@@ -108,7 +108,9 @@ dropped, non-terminal transfers become `failed` ("interrupted by restart"), and 
 corrupt/unsupported file is quarantined to `state.corrupt-<timestamp>.json` before
 starting clean. Startup storage sweep removes temp partials and stored files with no
 completed transfer record (orphans); completed files and their history survive.
-History is read-only in the UI; there is no delete endpoint.
+History is read-only in the UI except for Clear history (`DELETE /api/v1/history`),
+which permanently deletes the actor's terminal transfers and their stored files
+while keeping active transfers.
 
 ## Phase 6 additions (Windows packaging & release)
 

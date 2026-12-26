@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import {
   acceptTransfer,
   cancelTransfer,
+  clearHistory as clearHistoryAPI,
   createTransfer,
   listTransfers,
   rejectTransfer,
@@ -36,6 +37,7 @@ interface TransfersState {
   accept: (id: string) => Promise<void>
   reject: (id: string) => Promise<void>
   cancel: (id: string) => Promise<void>
+  clearHistory: () => Promise<void>
   uploadNow: (id: string) => Promise<void>
   applyEvent: (data: TransferEventData) => void
 }
@@ -93,6 +95,23 @@ export const useTransfersStore = create<TransfersState>((set, get) => ({
       set((s) => ({ transfers: upsert(s.transfers, t), error: null }))
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'failed to reject transfer' })
+    }
+  },
+
+  clearHistory: async () => {
+    try {
+      const terminal = new Set(['completed', 'failed', 'rejected', 'cancelled'])
+      await clearHistoryAPI()
+      set((s) => {
+        const kept = s.transfers.filter((t) => !terminal.has(t.status))
+        const files = { ...s.files }
+        for (const t of s.transfers) {
+          if (terminal.has(t.status)) delete files[t.id]
+        }
+        return { transfers: kept, files, error: null }
+      })
+    } catch (e) {
+      set({ error: e instanceof Error ? e.message : 'failed to clear history' })
     }
   },
 

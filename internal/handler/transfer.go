@@ -103,6 +103,11 @@ func (h *Transfer) Upload(c *gin.Context) {
 	OK(c, http.StatusOK, "Upload completed", t)
 }
 
+func (h *Transfer) ClearHistory(c *gin.Context) {
+	n := h.svc.ClearHistory(actorID(c))
+	OK(c, http.StatusOK, "History cleared", gin.H{"deleted": n})
+}
+
 func (h *Transfer) Download(c *gin.Context) {
 	t, file, err := h.svc.OpenDownload(c.Request.Context(), actorID(c), c.Param("id"))
 	if err != nil {

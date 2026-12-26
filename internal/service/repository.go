@@ -30,4 +30,6 @@ type Repository interface {
 	ListTransfers() []*domain.Transfer
 	// MutateTransfer runs fn under the store lock; fn must validate before mutating.
 	MutateTransfer(id string, fn func(*domain.Transfer) error) (*domain.Transfer, error)
+	// DeleteTerminalTransfers removes terminal transfers involving actor and returns copies.
+	DeleteTerminalTransfers(actor string) []*domain.Transfer
 }

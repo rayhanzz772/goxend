@@ -163,6 +163,10 @@ export function cancelTransfer(id: string): Promise<Transfer> {
   return request<Transfer>(`/api/v1/transfers/${id}`, { method: 'DELETE' })
 }
 
+export function clearHistory(): Promise<{ deleted: number }> {
+  return request<{ deleted: number }>('/api/v1/history', { method: 'DELETE' })
+}
+
 export function transferContentURL(id: string): string {
   return `${baseURL}/api/v1/transfers/${id}/content`
 }

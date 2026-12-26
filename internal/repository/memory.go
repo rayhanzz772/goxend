@@ -230,3 +230,22 @@ func (r *Repository) MutateTransfer(id string, fn func(*domain.Transfer) error) 
 	cp := *t
 	return &cp, nil
 }
+
+// DeleteTerminalTransfers removes terminal transfers involving actor and
+// returns copies of the deleted records (for stored-file cleanup).
+func (r *Repository) DeleteTerminalTransfers(actor string) []*domain.Transfer {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var deleted []*domain.Transfer
+	for id, t := range r.transfers {
+		if t.Status.Terminal() && (t.SenderID == actor || t.RecipientID == actor) {
+			cp := *t
+			deleted = append(deleted, &cp)
+			delete(r.transfers, id)
+		}
+	}
+	if len(deleted) > 0 {
+		r.saveLocked()
+	}
+	return deleted
+}

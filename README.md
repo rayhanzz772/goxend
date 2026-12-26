@@ -153,5 +153,5 @@ cd frontend; npm run build
 
 Phases 1â€“6 complete: foundation, pairing/QR, transfers, discovery/reliability,
 UX polish with history + persistence, and Windows installer packaging.
-History deletion, resumable uploads and code signing are not implemented. See
+Resumable uploads and code signing are not implemented. See
 [docs/architecture.md](docs/architecture.md).

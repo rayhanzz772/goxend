@@ -46,6 +46,7 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps, staticFS fs.FS) *htt
 	api.GET("/devices/me", deps.Auth, deps.Devices.Me)
 	api.DELETE("/devices/:id", deps.HostAuth, deps.Devices.Delete)
 	api.GET("/events", deps.Events.Get)
+	api.DELETE("/history", deps.Actor, deps.Transfers.ClearHistory)
 
 	transfers := api.Group("/transfers", deps.Actor)
 	transfers.POST("", deps.Transfers.Create)

@@ -1,5 +1,5 @@
 import type { VariantProps } from 'class-variance-authority'
-import { ArrowDownToLine, ArrowUpFromLine, Check, CircleAlert, Download, RotateCcw, Send, Upload, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Check, CircleAlert, Download, RotateCcw, Send, Trash2, Upload, X } from 'lucide-react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { Alert, AlertDescription } from '../components/ui/alert'
@@ -51,7 +51,7 @@ export default function TransferPanel({
   isHost: boolean
   children?: (parts: TransferPanelParts) => ReactNode
 }) {
-  const { transfers, progress, files, uploadingID, error, fetchTransfers, sendFile, setFile, accept, reject, cancel, uploadNow } =
+  const { transfers, progress, files, uploadingID, error, fetchTransfers, sendFile, setFile, accept, reject, cancel, clearHistory, uploadNow } =
     useTransfersStore()
   const devices = useDevicesStore((s) => s.devices)
   const me = useDevicesStore((s) => s.me)
@@ -395,9 +395,22 @@ export default function TransferPanel({
               </p>
             ) : (
               <>
-                <p className="font-sans text-sm text-ink/80">
-                  History is read-only. Completed files stay available for download.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="font-sans text-sm text-ink/80">
+                    History is read-only. Completed files stay available for download.
+                  </p>
+                  <Confirm
+                    trigger={
+                      <Button size="sm" variant="outline">
+                        <Trash2 aria-hidden="true" /> Clear history
+                      </Button>
+                    }
+                    title="Clear transfer history?"
+                    description="Finished transfers and their stored files are permanently deleted. Active transfers are kept. This cannot be undone."
+                    confirmLabel="Clear history"
+                    onConfirm={() => void clearHistory()}
+                  />
+                </div>
                 <ul className="mt-2 divide-y-[3px] divide-ink">
                   {finished.map((t) => (
                     <li key={t.id}>{renderRow(t, true)}</li>

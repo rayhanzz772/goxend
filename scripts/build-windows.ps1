@@ -39,10 +39,15 @@ Run go $buildArgs
 Remove-Item -Force $syso -ErrorAction SilentlyContinue
 
 # 5. NSIS installer
-if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+$makensisCmd = Get-Command makensis -ErrorAction SilentlyContinue
+$makensis = if ($makensisCmd) { $makensisCmd.Source } else {
+  @('C:\Program Files (x86)\NSIS\makensis.exe', 'C:\Program Files\NSIS\makensis.exe') |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $makensis) {
   throw 'makensis not found. Install NSIS 3.x and add its folder to PATH.'
 }
-Run makensis @("/DVERSION=$Version", 'packaging/windows/goxend.nsi')
+Run $makensis @("/DVERSION=$Version", (Resolve-Path 'packaging/windows/goxend.nsi').Path)
 
 # 6. Checksums
 $setup = "dist/GoXend-$Version-win-amd64-setup.exe"

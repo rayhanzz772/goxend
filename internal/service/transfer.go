@@ -188,6 +188,18 @@ func (s *TransferService) Reject(ctx context.Context, actor, id string) (*domain
 	return t, nil
 }
 
+// ClearHistory permanently deletes the actor's terminal transfers and their
+// stored files. Active transfers are kept. Returns the number deleted.
+func (s *TransferService) ClearHistory(actor string) int {
+	deleted := s.repo.DeleteTerminalTransfers(actor)
+	for _, t := range deleted {
+		if t.Status == domain.StatusCompleted {
+			_ = s.storage.RemoveStored(t.ID)
+		}
+	}
+	return len(deleted)
+}
+
 func (s *TransferService) Cancel(ctx context.Context, actor, id string) (*domain.Transfer, error) {
 	_ = ctx
 	if _, err := s.participant(actor, id); err != nil {
