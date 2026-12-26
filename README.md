@@ -1,354 +1,132 @@
-# gobridge
+# GoBridge
 
-Template REST API Go berbasis Gin dan PostgreSQL. Cocok untuk memulai projek baru tanpa perlu merangkai ulang konfigurasi, koneksi database, layer aplikasi, migrasi, dan command development.
+Local wireless file transfer between a Windows host and phones/other devices on the same
+WiFi network — no USB, no cloud, no internet, no account. Phase 1 is the foundation only:
+backend server, health endpoint, and an embedded-frontend shell. File transfer, pairing
+(QR), and WebSocket arrive in later phases.
 
 ## Stack
 
-| Bagian | Teknologi |
-| --- | --- |
-| Bahasa | Go 1.27.1 |
-| HTTP framework | Gin 1.12.0 |
-| Database | PostgreSQL 17 |
-| Driver database | `github.com/jackc/pgx/v5` 5.13.0 dengan `pgxpool` |
-| Validasi request | `go-playground/validator/v10` bawaan Gin |
-| Migrasi | File SQL polos, dijalankan lewat `psql` |
-| Command runner | go-task 3.55.0 (`Taskfile.yml`) |
-| Script development | PowerShell (`scripts/dev.ps1`) |
+- Backend: Go, Gin, `log/slog`
+- Frontend: React + Vite + TypeScript + Tailwind CSS v4 + Zustand
+- Deployment target: single Windows `.exe` (frontend embedded via Go `embed`), port 8787
 
-Dependensi utama ada dua: Gin dan pgx. `mongo-driver` masih muncul sebagai dependensi tidak langsung karena Gin 1.12 memakai `bson` di package binding. Itu bukan kode Mongo di projek ini.
+## Prerequisites
 
-## Gaya struktur
+- Go 1.27+
+- Node.js 20+ and npm
 
-Layer-first, dengan **handler yang dipisah per modul**. Layer lain berupa file datar dan satu package per folder.
-
-```text
-cmd/
-└── server/
-    └── main.go                  Entrypoint, memanggil app.Run()
-
-internal/
-├── app/
-│   └── app.go                   Wiring, koneksi DB, shutdown
-├── config/
-│   └── config.go                Pembaca environment variable
-├── server/
-│   └── server.go                Gin engine, middleware, rute
-├── handler/
-│   ├── health.go                GET /healthz
-│   ├── note/
-│   │   ├── note.go              HTTP handler modul note
-│   │   └── note_test.go         Tes handler note
-│   └── comment/
-│       ├── comment.go           HTTP handler modul comment
-│       └── comment_test.go      Tes handler comment
-├── model/
-│   ├── note.go                  Entitas Note dan error domain
-│   └── comment.go               Entitas Comment dan CommentInput
-├── repository/
-│   ├── note.go                  SQL modul note
-│   └── comment.go               SQL modul comment
-└── service/
-    ├── note.go                  Use case modul note
-    └── comment.go               Use case modul comment
-
-migrations/
-├── 001_create_notes.sql
-└── 002_create_comments.sql
-
-scripts/
-└── dev.ps1                      Implementasi semua perintah development
-
-Taskfile.yml                     Daftar perintah ala npm scripts
-go.mod / go.sum
-.env                             Konfigurasi lokal, tidak di-commit
-```
-
-Aturan pentingnya:
-
-- Satu folder hanya boleh satu package Go. Karena itu `internal/model/`, `internal/repository/`, dan `internal/service/` masing-masing memakai satu nama package.
-- Handler boleh punya subfolder karena tiap modul memang package terpisah: `internal/handler/note/`, `internal/handler/comment/`.
-- Interface didefinisikan di sisi pemakai. `NoteService` ada di handler, `NoteRepository` ada di service. Go tidak butuh kata kunci `implements`.
-- wiring concrete implementation dilakukan di `internal/app/app.go`.
-
-### Alur satu request
-
-```text
-HTTP request
-  -> internal/server/server.go       memilih rute
-  -> internal/handler/<modul>        bind JSON, cek parameter, pilih status code
-  -> internal/service                tempat aturan bisnis
-  -> internal/repository             query SQL ke PostgreSQL
-  -> internal/model                  bentuk data yang dikembalikan
-  -> HTTP response
-```
-
-## Alur penyusunan REST API
-
-Urutannya: DB, model, repository, service, handler, tes, wiring, rute, verifikasi.
-
-Contoh di bawah memakai modul `comment` yang sudah ada di template. Pola ini dipakai ulang untuk modul berikutnya.
-
-### 1. Migrasi dulu
-
-`migrations/002_create_comments.sql`:
-
-```sql
-CREATE TABLE IF NOT EXISTS comments (
-    id BIGSERIAL PRIMARY KEY,
-    note_id BIGINT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
-    content TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
-
-Jalankan `task migrate`, atau manual: `psql "$env:DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/002_create_comments.sql`.
-
-### 2. Model
-
-`internal/model/comment.go`. Package `model`, bukan `comment`, karena satu folder hanya boleh satu package. Isi: `Comment` dan `CommentInput`. `CommentInput` punya `NoteID` dan `Content` dengan `binding:"required"`.
-
-Error domain ada di `internal/model/note.go`: `ErrNoteNotFound` dan `ErrCommentNotFound`.
-
-### 3. Repository
-
-`internal/repository/comment.go`. Package `repository`. Import model:
-
-```go
-import "gobridge/internal/model"
-```
-
-Isi: `type Comment`, `NewComment(pool)`, `Create`, `List`, `Get`, `Update`, `Delete`. Semua SQL ada di sini. `List` pakai `WHERE note_id = $1`. `pgx.ErrNoRows` diterjemahkan ke `model.ErrCommentNotFound`.
-
-### 4. Service
-
-`internal/service/comment.go`. Package `service`. Definisikan interface `CommentRepository` di sini, lalu `type Comment`, `NewComment`, dan lima method pass-through. Tempat nanti validasi bisnis.
-
-### 5. Handler
-
-`internal/handler/comment/comment.go`. Package `comment`. Definisikan interface `CommentService` di sini. Method: `Create`, `List`, `Get`, `Update`, `Delete`. `List` baca `?note_id=7` pakai `c.Query`, lalu parse. `writeError` lokal pakai `errors.Is(err, model.ErrCommentNotFound)`.
-
-Rute yang didaftarkan nanti:
-
-```text
-POST   /v1/comments
-GET    /v1/comments?note_id=7
-GET    /v1/comments/:id
-PATCH  /v1/comments/:id
-DELETE /v1/comments/:id
-```
-
-### 6. Tes
-
-`internal/handler/comment/comment_test.go`. Package `comment`. `fakeCommentService`, `httptest`, dua tes: create sukses dan not-found. Sama persis seperti pola note.
-
-### 7. Wiring di app.go
-
-`internal/app/app.go` memakai path flat. Import yang dipakai:
-
-```go
-commenthandler "gobridge/internal/handler/comment"
-"gobridge/internal/repository"
-"gobridge/internal/service"
-```
-
-Lalu pakai pool yang sudah ada:
-
-```go
-comments := commenthandler.NewComment(
-	service.NewComment(repository.NewComment(pool)),
-)
-httpServer := server.New(cfg.GinMode, cfg.Port, notes, comments)
-```
-
-Alias hanya dipakai untuk handler. Package `repository` dan `service` nama sudah unik, jadi tidak perlu alias.
-
-### 8. Rute di server.go
-
-`internal/server/server.go` menerima `comments *commenthandler.Comment`, lalu mendaftarkan lima rute di grup `/v1` seperti pola `notes`.
-
-### 9. Verifikasi
+## Run the backend
 
 ```powershell
-gofmt -l .
+go run ./cmd/gobridge
+# or: go build -o gobridge.exe ./cmd/gobridge; .\gobridge.exe
+```
+
+Listens on `http://0.0.0.0:8787`. The embedded UI is served from the same port
+(build the frontend first, below, or `/` returns 404 until then).
+
+Configuration via environment variables (defaults in `internal/config`):
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `GOBRIDGE_HOST` | `0.0.0.0` | Listen host |
+| `GOBRIDGE_PORT` | `8787` | Listen port |
+| `GOBRIDGE_STORAGE_PATH` | `data` | Local storage directory |
+| `GOBRIDGE_MAX_FILE_SIZE` | `2147483648` | Max file size in bytes (2 GiB) |
+| `GOBRIDGE_MAX_CONCURRENT_FILES` | `3` | Max concurrent transfers |
+| `GIN_MODE` | `release` | `debug` / `release` / `test` |
+
+## Run the frontend (development)
+
+```powershell
+cd frontend
+npm install
+npm run dev   # http://localhost:5173, /api proxied to :8787
+```
+
+Production build — outputs to `web/dist`, embedded by Go on next `go build`:
+
+```powershell
+cd frontend
+npm run build
+```
+
+## API
+
+`GET /api/v1/health` — see [docs/api.md](docs/api.md) for the response contract.
+
+## Pairing a device (Phase 2)
+
+1. Run GoBridge on the host and open the dashboard (`http://<host-ip>:8787`). A QR code is shown; it expires in 3 minutes.
+2. Put the phone on the same WiFi/hotspot and scan the QR with the camera app. The browser opens `/pair?token=…`.
+3. Confirm the device name and tap **Pair device**. The phone gets an HttpOnly session cookie (30-day TTL, `GOBRIDGE_SESSION_TTL` to change) and lands on its connected view.
+4. The host dashboard lists the device with live online/offline status (WebSocket `/api/v1/events`) and a **Revoke** action that instantly invalidates the device's session and closes its socket.
+
+Security notes: pairing tokens are 256-bit `crypto/rand`, stored server-side only as SHA-256 hashes, single-use, 3-minute expiry (consumed atomically). Session tokens likewise hashed at rest; device IDs are never credentials. The `Secure` cookie flag is off because the LAN is plain HTTP — keep GoBridge on a trusted local network only. Host endpoints (`POST /pairing`, device list/revoke) are LAN-trusted with no host credential in Phase 2 (see `docs/architecture.md`).
+
+**Restart caveat:** all pairing/session state is in-memory. Restarting GoBridge forgets every paired device; phones must pair again.
+
+Optional env: `GOBRIDGE_ADVERTISE_HOST` sets the IP/host placed in QR pairing URLs (auto-detected: default-route interface first, virtual/tunnel adapters skipped by default).
+
+### Phone can't reach the host (hotspot / unreachable QR)
+
+Work through these in order:
+
+1. **Wrong IP in the QR.** The QR must contain the IP of the network interface that
+   shares the phone's hotspot. Check the dashboard note and `ipconfig` — e.g. on a
+   phone hotspot the PC's Wi-Fi adapter usually gets `192.168.x.x`. If the QR shows a
+   virtual-adapter address (VirtualBox `192.168.56.x`, VMware, Hyper-V, Tailscale),
+   set it explicitly and restart:
+   ```powershell
+   $env:GOBRIDGE_ADVERTISE_HOST = "192.168.43.10"   # this PC's Wi-Fi IP on the hotspot
+   .\gobridge.exe
+   ```
+2. **Windows Firewall.** Hotspot/Wi-Fi networks are usually *Public*, which blocks
+   inbound connections to port 8787. Allow GoBridge once (Administrator PowerShell):
+   ```powershell
+   New-NetFirewallRule -DisplayName "GoBridge" -Direction Inbound -LocalPort 8787 -Protocol TCP -Action Allow -Profile Any
+   ```
+   (Or click **Allow access** when Windows prompts on first run of the built exe.)
+3. **Same network, really?** The phone and PC must be on the same hotspot/router —
+   the PC joined to the phone's hotspot, or both on the same WiFi. Test from the
+   phone browser: open `http://<pc-wifi-ip>:8787/api/v1/health` before scanning.
+
+## File transfers (Phase 3)
+
+Transfers run host ↔ paired device only, always through the Windows host, and require
+recipient acceptance:
+
+```text
+pending → accepted → transferring → completed        (rejected / cancelled / failed are terminal)
+```
+
+1. On the sender, pick a file + recipient (the host picks a paired device; a phone sends to the host) and **Send request**.
+2. The recipient gets a real-time notification (WebSocket) and taps **Accept** (or Reject).
+3. The sender taps **Upload**. The file streams to `tmp/<id>.part` under the storage dir while SHA-256 is computed, the declared size is verified, then the file is atomically renamed to `files/<id>.bin`.
+4. The recipient downloads with the **Download** button (browser-native download; files are streamed, never loaded fully into memory).
+5. Either side can cancel an active transfer; partial files are deleted. Failed/cancelled transfers clean up after themselves.
+
+Storage defaults to `%LOCALAPPDATA%\GoBridge\files` (`GOBRIDGE_STORAGE_PATH` to override); limits come from `GOBRIDGE_MAX_FILE_SIZE` (2 GiB) and `GOBRIDGE_MAX_CONCURRENT_FILES` (3 simultaneous streams, else `TRANSFER_BUSY`). Completed files are deleted on the next startup along with any orphaned partials; transfer records are memory-only. Try an oversize file to see `PAYLOAD_TOO_LARGE`.
+
+Security: every transfer endpoint authenticates (device cookie or LAN-trusted host) and authorizes by sender/recipient — a transfer ID alone grants nothing. File content travels unencrypted over LAN HTTP in this MVP.
+
+## Discovery & connection reliability (Phase 4)
+
+- **mDNS:** the host advertises `_gobridge._tcp.local` (`GOBRIDGE_MDNS=false` disables) for native/Bonjour clients. Browsers cannot browse mDNS — pairing still uses the QR code.
+- **Network changes:** a watcher polls LAN addresses every 5s. On change (new WiFi/hotspot/IP) the dashboard receives `host.network_changed`, refreshes the QR with the new address automatically.
+- **Reliable WebSocket:** 15s server ping / 45s read deadline, 25s app heartbeat with pong check, jittered reconnect (1s→30s), state resync (devices/me/transfers) after every reconnect, live/offline status pill, and failed uploads keep their file for one-click retry (new request, recipient accepts again — no resumable uploads).
+
+## Tests
+
+```powershell
 go vet ./...
 go test ./... -count=1
-go build ./...
+cd frontend; npm run build
 ```
 
-Atau ringkas: `task check`. Tidak perlu `go mod tidy` kalau tidak menambah dependency. Lanjut smoke test dengan `task dev`, lalu panggil endpoint dengan `Invoke-RestMethod`.
+## Status
 
-### Konvensi endpoint
-
-| Aksi | Method dan path | Sukses |
-| --- | --- | --- |
-| Buat | `POST /v1/<resource>` | `201` plus objek |
-| Daftar | `GET /v1/<resource>` | `200` plus array |
-| Detail | `GET /v1/<resource>/:id` | `200` plus objek |
-| Ubah | `PATCH /v1/<resource>/:id` | `200` plus objek |
-| Hapus | `DELETE /v1/<resource>/:id` | `204` tanpa body |
-
-| Error | Status |
-| --- | --- |
-| JSON rusak atau field wajib kosong | `400` |
-| `:id` atau query tidak valid | `400` |
-| Data tidak ditemukan | `404` |
-| Kegagalan internal | `500` |
-
-Modul baru sebaiknya memakai `204` untuk DELETE. Handler comment saat ini masih mengembalikan `200` plus pesan; itu bukan pola yang perlu ditiru.
-
-### Aturan menjaga layer tetap rapi
-
-- Handler tidak boleh berisi SQL.
-- Repository tidak boleh mengimpor Gin.
-- Service tidak boleh tahu soal HTTP maupun SQL.
-- Interface didefinisikan di sisi pemakai, bukan di sisi implementasi.
-- Teruskan `c.Request.Context()` sampai ke query database.
-- Cek error domain dengan `errors.Is`, jangan membandingkan string pesan.
-
-## Prasyarat
-
-- Go 1.27.1 terpasang.
-- PostgreSQL server berjalan. Template ini diuji dengan PostgreSQL 17.
-- `psql` tersedia. Kalau belum masuk PATH, `scripts/dev.ps1` akan mencari otomatis di `C:\Program Files\PostgreSQL\<versi>\bin`.
-- go-task untuk menjalankan perintah `task`:
-
-```powershell
-go install github.com/go-task/task/v3/cmd/task@latest
-```
-
-Pastikan `%GOPATH%\bin` masuk PATH. Cek dengan `task --version`.
-
-Taskfile memanggil `powershell`, jadi template ini ditujukan untuk Windows PowerShell.
-
-## Konfigurasi
-
-Buat file `.env` di root projek:
-
-```dotenv
-PORT=8090
-GIN_MODE=release
-DATABASE_URL="postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable"
-```
-
-| Variable | Default di kode | Keterangan |
-| --- | --- | --- |
-| `PORT` | `8090` | Port HTTP server |
-| `GIN_MODE` | `debug` | `debug`, `release`, atau `test` |
-| `DATABASE_URL` | `postgres://postgres:postgres@localhost:5432/go_template?sslmode=disable` | DSN PostgreSQL |
-
-Perhatikan beda default: `config.go` memakai database `go_template`, sedangkan `scripts/dev.ps1` memakai `postgres`. Selalu pakai `.env` atau jalankan lewat `task` supaya tidak koneksi ke database yang salah.
-
-File `.env` sudah masuk `.gitignore`. Jangan commit kredensial.
-
-## Menjalankan
-
-Lihat semua perintah:
-
-```powershell
-task --list
-```
-
-Jalankan migrasi, seed opsional, lalu server:
-
-```powershell
-task migrate
-task seed
-task dev
-```
-
-`task dev` memblokir terminal. Tekan Ctrl+C untuk shutdown. Server menangkap `SIGINT` dan `SIGTERM`, lalu menutup HTTP server dengan batas 5 detik.
-
-Kalau execution policy memblokir Taskfile, jalankan langsung:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1 check
-```
-
-### Daftar perintah
-
-| Perintah | Fungsi |
-| --- | --- |
-| `task fmt` | `gofmt -w .`, merapikan seluruh file Go |
-| `task check` | `gofmt -l`, `go vet`, `go test -count=1`, `go build` |
-| `task migrate` | Menjalankan semua `migrations/*.sql` berurutan |
-| `task seed` | Menambah satu note contoh, aman diulang |
-| `task dev` | `go run ./cmd/server` |
-| `task all` | `fmt`, lalu `check`, lalu `migrate` |
-
-Script development otomatis membaca `.env` sebelum menjalankan perintah. Inilah sebabnya `task dev` memakai konfigurasi dari `.env`.
-
-## Endpoint API
-
-Health check:
-
-```text
-GET /healthz
-```
-
-Note:
-
-```text
-POST   /v1/notes
-GET    /v1/notes
-GET    /v1/notes/:id
-PATCH  /v1/notes/:id
-DELETE /v1/notes/:id
-```
-
-Contoh body untuk `POST` dan `PATCH`:
-
-```json
-{
-  "title": "Judul catatan",
-  "content": "Isi catatan"
-}
-```
-
-Comment:
-
-```text
-POST   /v1/comments
-GET    /v1/comments?note_id=1
-GET    /v1/comments/:id
-PATCH  /v1/comments/:id
-DELETE /v1/comments/:id
-```
-
-Contoh body untuk `POST` dan `PATCH`:
-
-```json
-{
-  "note_id": 1,
-  "content": "Isi komentar"
-}
-```
-
-`DELETE /v1/notes/:id` mengembalikan `204` tanpa body. `DELETE /v1/comments/:id` mengembalikan `200` dengan pesan. Error `not found` mengembalikan `404`, validasi gagal mengembalikan `400`.
-
-Contoh pemanggilan:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8090/v1/notes `
-  -ContentType "application/json" `
-  -Body '{"title":"Pertama","content":"Halo"}'
-
-Invoke-RestMethod -Uri http://localhost:8090/v1/notes
-```
-
-## Testing
-
-```powershell
-task check
-```
-
-Tes yang ada memakai `httptest` dan fake service, sehingga tidak perlu PostgreSQL berjalan. Cakupannya baru create dan not-found untuk note serta comment. Tes repository dan integrasi database belum ada.
-
-## Catatan dan batasan
-
-- Biner Go tidak membaca `.env` dengan sendirinya. `go run ./cmd/server` langsung akan memakai default di `config.go`. Gunakan `task dev` atau set environment variable secara manual di terminal.
-- `module gobridge` hanya cocok untuk penggunaan lokal. Sebelum dipublish atau diimpor projek lain, ganti menjadi path bertipe `github.com/<user>/<repo>`.
-- Migrasi dijalankan manual. File saat ini memakai `CREATE TABLE IF NOT EXISTS`, jadi aman diulang. Migrasi `ALTER TABLE` di masa depan perlu mekanisme pencatatan versi agar tidak dijalankan dua kali.
-- Belum ada pagination pada endpoint list.
-- `http.Server` baru mengatur `ReadHeaderTimeout`. Timeout baca, tulis, dan idle belum dikonfigurasi.
-- `mongo-driver` di `go.mod` adalah dependensi tidak langsung dari Gin, bukan bagian dari stack projek ini.
+Phase 1 (foundation) complete. Not yet implemented: device pairing/QR, file
+upload/download, transfer engine, WebSocket hub, mDNS discovery, transfer history.
+See [docs/architecture.md](docs/architecture.md).

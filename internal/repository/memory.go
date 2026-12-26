@@ -1,0 +1,173 @@
+package repository
+
+import (
+	"sort"
+	"sync"
+	"time"
+
+	"gobridge/internal/domain"
+)
+
+type sessionRecord struct {
+	deviceID  string
+	expiresAt time.Time
+}
+
+// Repository is the in-memory store. All state is lost on restart (by design, MVP).
+type Repository struct {
+	mu        sync.RWMutex
+	pairing   *domain.PairingSession
+	devices   map[string]*domain.Device
+	sessions  map[string]sessionRecord // token hash -> record
+	transfers map[string]*domain.Transfer
+}
+
+func New() *Repository {
+	return &Repository{
+		devices:   make(map[string]*domain.Device),
+		sessions:  make(map[string]sessionRecord),
+		transfers: make(map[string]*domain.Transfer),
+	}
+}
+
+func (r *Repository) SavePairing(s domain.PairingSession) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cp := s
+	r.pairing = &cp
+}
+
+// ConsumePairing atomically marks the active session used if the hash matches.
+func (r *Repository) ConsumePairing(hash string, now time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.pairing == nil || r.pairing.TokenHash != hash {
+		return domain.ErrPairingInvalid
+	}
+	if r.pairing.Used {
+		return domain.ErrPairingUsed
+	}
+	if now.After(r.pairing.ExpiresAt) {
+		return domain.ErrPairingExpired
+	}
+	r.pairing.Used = true
+	return nil
+}
+
+func (r *Repository) SaveDevice(d *domain.Device) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cp := *d
+	r.devices[d.ID] = &cp
+}
+
+func (r *Repository) GetDevice(id string) (*domain.Device, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	d, ok := r.devices[id]
+	if !ok {
+		return nil, false
+	}
+	cp := *d
+	return &cp, true
+}
+
+func (r *Repository) ListDevices() []*domain.Device {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*domain.Device, 0, len(r.devices))
+	for _, d := range r.devices {
+		cp := *d
+		out = append(out, &cp)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	return out
+}
+
+func (r *Repository) TouchDevice(id string, now time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if d, ok := r.devices[id]; ok && now.Sub(d.LastSeenAt) >= time.Minute {
+		d.LastSeenAt = now
+	}
+}
+
+func (r *Repository) DeleteDevice(id string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.devices[id]; !ok {
+		return false
+	}
+	delete(r.devices, id)
+	for hash, s := range r.sessions {
+		if s.deviceID == id {
+			delete(r.sessions, hash)
+		}
+	}
+	return true
+}
+
+func (r *Repository) CreateSession(hash, deviceID string, expiresAt time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.sessions[hash] = sessionRecord{deviceID: deviceID, expiresAt: expiresAt}
+}
+
+func (r *Repository) GetSession(hash string) (deviceID string, expiresAt time.Time, ok bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	s, ok := r.sessions[hash]
+	return s.deviceID, s.expiresAt, ok
+}
+
+func (r *Repository) DeleteSession(hash string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.sessions, hash)
+}
+
+func (r *Repository) SaveTransfer(t *domain.Transfer) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cp := *t
+	r.transfers[t.ID] = &cp
+}
+
+func (r *Repository) GetTransfer(id string) (*domain.Transfer, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	t, ok := r.transfers[id]
+	if !ok {
+		return nil, false
+	}
+	cp := *t
+	return &cp, true
+}
+
+func (r *Repository) ListTransfers() []*domain.Transfer {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make([]*domain.Transfer, 0, len(r.transfers))
+	for _, t := range r.transfers {
+		cp := *t
+		out = append(out, &cp)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out
+}
+
+// MutateTransfer applies fn atomically under the store lock.
+func (r *Repository) MutateTransfer(id string, fn func(*domain.Transfer) error) (*domain.Transfer, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t, ok := r.transfers[id]
+	if !ok {
+		return nil, domain.ErrTransferNotFound
+	}
+	if err := fn(t); err != nil {
+		return nil, err
+	}
+	t.UpdatedAt = time.Now()
+	cp := *t
+	return &cp, nil
+}

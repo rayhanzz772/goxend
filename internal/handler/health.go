@@ -6,6 +6,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func Health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "ok"})
+type Health struct {
+	name    string
+	version string
+}
+
+func NewHealth(name, version string) *Health {
+	return &Health{name: name, version: version}
+}
+
+func (h *Health) Get(c *gin.Context) {
+	OK(c, http.StatusOK, "GoBridge is running", gin.H{
+		"status":  "healthy",
+		"name":    h.name,
+		"version": h.version,
+	})
 }

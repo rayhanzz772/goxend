@@ -11,12 +11,24 @@
 *.dylib
 *.test
 *.out
-/server
+/gobridge
 /bin/
 
 # Go workspace
 go.work
 go.work.sum
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Embedded frontend build output (keep placeholder so embed compiles)
+web/dist/*
+!web/dist/.gitkeep
+
+# Local storage
+data/*
+!data/.gitkeep
 
 # IDE
 .vscode/
