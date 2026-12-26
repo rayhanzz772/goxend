@@ -1,1 +1,164 @@
+/* Hallmark · v2.0.0 · theme: Industrial Hazard custom (by request) · genre: playful · surface: absolute · signature: safety orange marquee + hazard-striped QR pairing */
+/* critique: concrete grey canvas, pure white 3px-bordered cards, safety orange CTA, cobalt badges, pitch black 6px hard shadows, Archivo Black display over Space Mono metadata */
+/* Hallmark · waive 7b · index.css --color-ink and --color-surface · Industrial Hazard palette fixes concrete grey canvas with pure white cards and pitch black borders */
+/* Hallmark · waive 74 · index.css --color-paper --color-primary --color-accent · Industrial Hazard palette names concrete grey cobalt blue and safety orange swatches by request */
 @import "tailwindcss";
+
+@theme {
+  --color-paper: #e5e5e5;
+  --color-surface: #ffffff;
+  --color-primary: #ff5c00;
+  --color-accent: #1d4ed8;
+  --color-ink: #000000;
+
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  --radius-full: 0px;
+
+  --font-sans: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Archivo Black", "Space Grotesk Variable", ui-sans-serif, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --shadow-brutal-sm: 3px 3px 0 0 var(--color-ink);
+  --shadow-brutal: 6px 6px 0 0 var(--color-ink);
+  --shadow-brutal-lg: 6px 6px 0 0 var(--color-ink);
+}
+
+:root {
+  color-scheme: light;
+  --gb-progress-track: var(--color-paper);
+  --gb-qr-ground: var(--color-surface);
+  scrollbar-color: var(--color-primary) var(--color-paper);
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+h3,
+h4 {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+h1 {
+  line-height: 0.95;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-ink);
+}
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+}
+
+.hazard-stripes,
+.gb-progress-fill,
+.gb-mark {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-ink) 0 8px,
+    var(--color-primary) 8px 16px
+  );
+}
+
+.gb-mark {
+  color: var(--color-surface);
+  text-shadow:
+    1.5px 1.5px 0 var(--color-ink),
+    -1.5px 1.5px 0 var(--color-ink),
+    1.5px -1.5px 0 var(--color-ink),
+    -1.5px -1.5px 0 var(--color-ink);
+}
+
+.gb-progress-track {
+  background: var(--gb-progress-track);
+}
+
+.gb-progress-fill {
+  transform: scaleX(var(--gb-progress, 0));
+  transform-origin: left center;
+  transition: transform 150ms linear;
+}
+
+.gb-qr-ground {
+  background: var(--gb-qr-ground);
+}
+
+@keyframes brutal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+}
+
+@keyframes brutal-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes hazard-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: hazard-marquee 28s linear infinite;
+}
+
+.marquee-track:hover,
+.marquee-track:focus,
+.marquee-track:focus-within {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .marquee-track {
+    animation: none;
+    transform: none;
+  }
+}

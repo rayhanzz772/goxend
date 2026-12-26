@@ -15,8 +15,11 @@ type Config struct {
 	Host       string
 	Port       int
 	GinMode    string
+	Window     bool // open the desktop WebView2 window (Windows release build); GOBRIDGE_WINDOW=0 for headless/browser mode
+	TLS        bool // serve HTTPS with AES-256-GCM; GOBRIDGE_TLS=0 for plain HTTP debugging
 
 	StoragePath string
+	StatePath   string
 
 	MaxFileSize        int64 // bytes
 	MaxConcurrentFiles int
@@ -26,13 +29,17 @@ type Config struct {
 	MDNS          bool
 }
 
+// version is the build version injected via -ldflags "-X gobridge/internal/config.version=...".
+var version = "0.1.0"
+
 func Load() (Config, error) {
 	cfg := Config{
 		AppName:     fromEnv("GOBRIDGE_APP_NAME", "GoBridge"),
-		AppVersion:  fromEnv("GOBRIDGE_APP_VERSION", "0.1.0"),
+		AppVersion:  fromEnv("GOBRIDGE_APP_VERSION", version),
 		Host:        fromEnv("GOBRIDGE_HOST", "0.0.0.0"),
 		GinMode:     fromEnv("GIN_MODE", "release"),
 		StoragePath: fromEnv("GOBRIDGE_STORAGE_PATH", defaultStoragePath()),
+		StatePath:   fromEnv("GOBRIDGE_STATE_PATH", defaultStatePath()),
 
 		MaxFileSize:        2 << 30, // 2 GiB
 		MaxConcurrentFiles: 3,
@@ -40,6 +47,12 @@ func Load() (Config, error) {
 		SessionTTL:    720 * time.Hour, // 30 days
 		AdvertiseHost: fromEnv("GOBRIDGE_ADVERTISE_HOST", ""),
 		MDNS:          true,
+		Window:        true,
+		TLS:           true,
+	}
+
+	if os.Getenv("GOBRIDGE_STATE_PATH") == "" {
+		cfg.StatePath = filepath.Join(filepath.Dir(cfg.StoragePath), "state.json")
 	}
 
 	if v := os.Getenv("GOBRIDGE_MDNS"); v != "" {
@@ -48,6 +61,22 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("GOBRIDGE_MDNS: %w", err)
 		}
 		cfg.MDNS = b
+	}
+
+	if v := os.Getenv("GOBRIDGE_WINDOW"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("GOBRIDGE_WINDOW: %w", err)
+		}
+		cfg.Window = b
+	}
+
+	if v := os.Getenv("GOBRIDGE_TLS"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("GOBRIDGE_TLS: %w", err)
+		}
+		cfg.TLS = b
 	}
 
 	if v := os.Getenv("GOBRIDGE_SESSION_TTL"); v != "" {
@@ -93,8 +122,8 @@ func (c Config) Addr() string {
 }
 
 func (c Config) validate() error {
-	if c.AppName == "" || c.AppVersion == "" || c.Host == "" || c.StoragePath == "" {
-		return fmt.Errorf("app name, version, host and storage path must not be empty")
+	if c.AppName == "" || c.AppVersion == "" || c.Host == "" || c.StoragePath == "" || c.StatePath == "" {
+		return fmt.Errorf("app name, version, host, storage path and state path must not be empty")
 	}
 	if c.Port < 1 || c.Port > 65535 {
 		return fmt.Errorf("invalid port %d", c.Port)
@@ -122,6 +151,14 @@ func defaultStoragePath() string {
 		return filepath.Join(v, "GoBridge", "files")
 	}
 	return "data"
+}
+
+// defaultStatePath is state.json next to the storage root (sibling of files/).
+func defaultStatePath() string {
+	if v := os.Getenv("LOCALAPPDATA"); v != "" {
+		return filepath.Join(v, "GoBridge", "state.json")
+	}
+	return filepath.Join(filepath.Dir(defaultStoragePath()), "state.json")
 }
 
 func fromEnv(key, fallback string) string {

@@ -109,8 +109,38 @@ func (s *FS) RemoveStored(id string) error {
 	return removeIfExists(p)
 }
 
-// CleanupAll removes all temp and stored files (startup: transfer records are
-// memory-only, so anything on disk at boot is orphaned).
+// CleanupTemps removes in-flight partials left by a previous run.
+func (s *FS) CleanupTemps() error {
+	entries, err := os.ReadDir(s.tmpDir)
+	if err != nil {
+		return fmt.Errorf("read tmp dir: %w", err)
+	}
+	for _, e := range entries {
+		if err := os.Remove(filepath.Join(s.tmpDir, e.Name())); err != nil {
+			return fmt.Errorf("cleanup temp: %w", err)
+		}
+	}
+	return nil
+}
+
+// CleanupOrphans removes stored files whose transfer ID is not in keep.
+func (s *FS) CleanupOrphans(keep map[string]bool) error {
+	entries, err := os.ReadDir(s.filesDir)
+	if err != nil {
+		return fmt.Errorf("read files dir: %w", err)
+	}
+	for _, e := range entries {
+		id := e.Name()[:len(e.Name())-len(filepath.Ext(e.Name()))]
+		if !keep[id] {
+			if err := os.Remove(filepath.Join(s.filesDir, e.Name())); err != nil {
+				return fmt.Errorf("cleanup orphan: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+// CleanupAll removes all temp and stored files.
 func (s *FS) CleanupAll() error {
 	for _, dir := range []string{s.tmpDir, s.filesDir} {
 		entries, err := os.ReadDir(dir)

@@ -5,8 +5,6 @@ package discovery
 import (
 	"context"
 	"net"
-	"os/exec"
-	"runtime"
 	"strings"
 	"time"
 )
@@ -99,22 +97,22 @@ func isVirtualName(name string) bool {
 	return false
 }
 
-// defaultRouteIP parses `route print -4` (Windows) for the 0.0.0.0/0 interface address.
+// defaultRouteIP returns the source IPv4 the OS picks for the default route.
+// A UDP "dial" only consults the routing table (no packets are sent), so this
+// needs no subprocess — spawning route.exe from the GUI build flashed a
+// console window on every watcher poll.
 func defaultRouteIP() string {
-	if runtime.GOOS != "windows" {
-		return ""
-	}
-	out, err := exec.Command("route", "print", "-4").Output()
+	conn, err := net.DialTimeout("udp", "8.8.8.8:80", 500*time.Millisecond)
 	if err != nil {
 		return ""
 	}
-	for _, line := range strings.Split(string(out), "\n") {
-		f := strings.Fields(line)
-		if len(f) >= 4 && f[0] == "0.0.0.0" && f[1] == "0.0.0.0" {
-			if ip := net.ParseIP(f[3]); ip != nil && ip.To4() != nil && !ip.IsLoopback() {
-				return ip.String()
-			}
-		}
+	defer conn.Close()
+	addr, ok := conn.LocalAddr().(*net.UDPAddr)
+	if !ok || addr.IP == nil {
+		return ""
+	}
+	if ip := addr.IP.To4(); ip != nil && !ip.IsLoopback() {
+		return ip.String()
 	}
 	return ""
 }

@@ -13,13 +13,16 @@ type sessionRecord struct {
 	expiresAt time.Time
 }
 
-// Repository is the in-memory store. All state is lost on restart (by design, MVP).
+// Repository is the in-memory store, optionally write-through persisted to a
+// local JSON state file (see persist.go). Pairing sessions stay ephemeral.
 type Repository struct {
-	mu        sync.RWMutex
-	pairing   *domain.PairingSession
-	devices   map[string]*domain.Device
-	sessions  map[string]sessionRecord // token hash -> record
-	transfers map[string]*domain.Transfer
+	mu         sync.RWMutex
+	pairing    *domain.PairingSession
+	devices    map[string]*domain.Device
+	sessions   map[string]sessionRecord // token hash -> record
+	transfers  map[string]*domain.Transfer
+	persist    func(persistedState) error
+	persistErr func(error)
 }
 
 func New() *Repository {
@@ -59,6 +62,7 @@ func (r *Repository) SaveDevice(d *domain.Device) {
 	defer r.mu.Unlock()
 	cp := *d
 	r.devices[d.ID] = &cp
+	r.saveLocked()
 }
 
 func (r *Repository) GetDevice(id string) (*domain.Device, bool) {
@@ -89,6 +93,7 @@ func (r *Repository) TouchDevice(id string, now time.Time) {
 	defer r.mu.Unlock()
 	if d, ok := r.devices[id]; ok && now.Sub(d.LastSeenAt) >= time.Minute {
 		d.LastSeenAt = now
+		r.saveLocked()
 	}
 }
 
@@ -104,6 +109,7 @@ func (r *Repository) DeleteDevice(id string) bool {
 			delete(r.sessions, hash)
 		}
 	}
+	r.saveLocked()
 	return true
 }
 
@@ -111,6 +117,7 @@ func (r *Repository) CreateSession(hash, deviceID string, expiresAt time.Time) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.sessions[hash] = sessionRecord{deviceID: deviceID, expiresAt: expiresAt}
+	r.saveLocked()
 }
 
 func (r *Repository) GetSession(hash string) (deviceID string, expiresAt time.Time, ok bool) {
@@ -123,7 +130,10 @@ func (r *Repository) GetSession(hash string) (deviceID string, expiresAt time.Ti
 func (r *Repository) DeleteSession(hash string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.sessions, hash)
+	if _, ok := r.sessions[hash]; ok {
+		delete(r.sessions, hash)
+		r.saveLocked()
+	}
 }
 
 func (r *Repository) SaveTransfer(t *domain.Transfer) {
@@ -131,6 +141,7 @@ func (r *Repository) SaveTransfer(t *domain.Transfer) {
 	defer r.mu.Unlock()
 	cp := *t
 	r.transfers[t.ID] = &cp
+	r.saveLocked()
 }
 
 func (r *Repository) GetTransfer(id string) (*domain.Transfer, bool) {
@@ -168,6 +179,7 @@ func (r *Repository) MutateTransfer(id string, fn func(*domain.Transfer) error) 
 		return nil, err
 	}
 	t.UpdatedAt = time.Now()
+	r.saveLocked()
 	cp := *t
 	return &cp, nil
 }

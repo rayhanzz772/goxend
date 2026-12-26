@@ -19,6 +19,7 @@ export interface Device {
 export interface PairingCreated {
   pairing_url: string
   pairing_urls?: string[]
+  certificate_fingerprint?: string
   expires_at: string
 }
 

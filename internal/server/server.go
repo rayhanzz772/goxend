@@ -34,6 +34,7 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps, staticFS fs.FS) *htt
 	api.GET("/health", deps.Health.Get)
 	api.POST("/pairing", deps.Pairing.Create)
 	api.POST("/pairing/join", deps.Pairing.Join)
+	api.GET("/cert", deps.Pairing.Cert)
 	// Host-side device management is LAN-trusted in Phase 2 (no host credential yet).
 	api.GET("/devices", deps.Devices.List)
 	api.GET("/devices/me", deps.Auth, deps.Devices.Me)

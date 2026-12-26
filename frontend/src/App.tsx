@@ -1,5 +1,7 @@
+import { LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import SafetyMarquee from './components/ui/safety-marquee'
 import { useDevicesStore } from './store/devices'
 import DeviceHome from './views/DeviceHome'
 import HostDashboard from './views/HostDashboard'
@@ -24,8 +26,19 @@ function Gate() {
 
   if (!probeDone) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-neutral-950 text-neutral-400">
-        <p>Connecting to GoBridge…</p>
+      <main className="grid min-h-[calc(100vh-36px)] place-items-center px-4">
+        <div className="flex flex-col items-center gap-4" role="status">
+          <span
+            aria-hidden="true"
+            className="grid size-14 place-items-center border-[3px] border-ink gb-mark font-display text-xl font-black shadow-brutal"
+          >
+            GB
+          </span>
+          <p className="flex items-center gap-2 font-sans text-sm font-bold text-ink">
+            <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+            Connecting to GoBridge
+          </p>
+        </div>
       </main>
     )
   }
@@ -33,8 +46,10 @@ function Gate() {
 }
 
 export default function App() {
-  if (window.location.pathname.startsWith('/pair')) {
-    return <PairPage />
-  }
-  return <Gate />
+  return (
+    <>
+      <SafetyMarquee />
+      {window.location.pathname.startsWith('/pair') ? <PairPage /> : <Gate />}
+    </>
+  )
 }

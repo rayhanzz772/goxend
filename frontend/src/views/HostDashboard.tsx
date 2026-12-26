@@ -1,21 +1,23 @@
+import { CircleAlert, ChevronDown, QrCode, RefreshCw, Smartphone } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 
+import { Alert, AlertDescription } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
+import { Button } from '../components/ui/button'
+import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
+import { cn } from '../lib/utils'
+import { formatDateTime } from '../lib/format'
 import { useDevicesStore } from '../store/devices'
 import { useHealthStore } from '../store/health'
 import ConnectionPill from './ConnectionPill'
+import Confirm from './Confirm'
 import TransferPanel from './TransferPanel'
-
-function formatLastSeen(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
-}
 
 export default function HostDashboard() {
   const { devices, pairing, loading, error, fetchDevices, createPairing, revoke, connectEvents, disconnectEvents } =
     useDevicesStore()
   const { status: healthStatus, fetchHealth } = useHealthStore()
-  const [confirmID, setConfirmID] = useState<string | null>(null)
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null)
 
   useEffect(() => {
@@ -42,113 +44,189 @@ export default function HostDashboard() {
     secondsLeft === null ? '--:--' : `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-3xl p-4 text-neutral-100 sm:p-8">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">GoBridge Host</h1>
-        <p className="text-sm text-neutral-400">
-          {window.location.host} · server{' '}
-          <span className={healthStatus === 'healthy' ? 'text-emerald-400' : 'text-amber-400'}>
-            {healthStatus ?? '…'}
+    <main className="mx-auto w-full max-w-6xl px-4 pt-8 pb-16 sm:px-6 lg:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b-[3px] border-ink pb-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-12 shrink-0 place-items-center border-[3px] border-ink gb-mark font-display text-lg font-black shadow-brutal-sm"
+          >
+            GB
           </span>
-        </p>
-        <ConnectionPill />
+          <div className="min-w-0">
+            <p className="mt-2 font-sans text-sm font-medium text-ink/80">
+              {window.location.host} // server:{' '}
+              <span
+                className={cn(
+                  'inline-flex items-center border-[3px] border-ink px-1.5 py-0.5',
+                  healthStatus === 'healthy' ? 'bg-accent text-surface' : 'bg-primary text-ink',
+                )}
+              >
+                {healthStatus ?? 'connecting'}
+              </span>
+            </p>
+          </div>
+        </div>
+        <nav aria-label="System status" className="flex items-center gap-3">
+          <ConnectionPill />
+        </nav>
       </header>
 
-      {error && <p className="mt-4 rounded-lg bg-red-950/60 px-4 py-2 text-sm text-red-300">{error}</p>}
+      {error && (
+        <Alert variant="destructive" className="mt-6">
+          <CircleAlert aria-hidden="true" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
 
-      <section className="mt-6 flex flex-col items-center gap-4 rounded-2xl border border-neutral-800 bg-neutral-900 p-6 sm:flex-row sm:gap-8">
-        <div className="rounded-xl bg-white p-3">
-          {pairing ? (
-            <QRCodeSVG value={pairing.pairing_url} size={200} />
-          ) : (
-            <div className="flex h-[200px] w-[200px] items-center justify-center text-sm text-neutral-500">
-              {loading ? 'Generating…' : 'No QR code'}
-            </div>
-          )}
-        </div>
-        <div className="text-center sm:text-left">
-          <h2 className="text-lg font-medium">Pair a device</h2>
-          <p className="mt-1 text-sm text-neutral-400">
-            Scan with your phone camera to open GoBridge. Code expires in{' '}
-            <span className="font-mono text-neutral-200">{countdown}</span>.
-          </p>
-          {pairing && pairing.pairing_urls && pairing.pairing_urls.length > 1 && (
-            <p className="mt-2 text-xs text-neutral-500">
-              QR uses {(() => { try { return new URL(pairing.pairing_url).host } catch { return pairing.pairing_url } })()}.
-              If the phone can't reach it (e.g. phone hotspot), set{' '}
-              <code className="text-neutral-300">GOBRIDGE_ADVERTISE_HOST</code> to this PC's Wi-Fi address on that
-              network and restart. Other addresses on this PC:{' '}
-              {pairing.pairing_urls.map((u) => { try { return new URL(u).host } catch { return u } }).join(', ')}
-            </p>
-          )}
-          <button
-            onClick={() => void createPairing()}
-            className="mt-4 rounded-lg bg-white px-4 py-2 text-sm font-medium text-neutral-900 transition hover:bg-neutral-200"
-          >
-            Generate new QR code
-          </button>
-        </div>
-      </section>
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-6">
+          <Card className="p-5 sm:p-6" aria-labelledby="pair-heading">
+            <div
+              aria-hidden="true"
+              className="hazard-stripes -mx-5 -mt-5 mb-5 h-3 border-b-[3px] border-ink sm:-mx-6 sm:-mt-6"
+            />
+            <CardHeader>
+              <div>
+                <CardTitle id="pair-heading">Pair a device</CardTitle>
+                <CardDescription>Scan with your phone camera.</CardDescription>
+              </div>
+              <span
+                aria-hidden="true"
+                className="grid size-10 shrink-0 place-items-center border-[3px] border-ink bg-primary shadow-brutal-sm"
+              >
+                <QrCode className="size-5" />
+              </span>
+            </CardHeader>
 
-      <section className="mt-6 rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-        <h2 className="text-lg font-medium">Paired devices</h2>
-        {devices.length === 0 ? (
-          <p className="mt-3 text-sm text-neutral-400">No devices paired yet.</p>
-        ) : (
-          <ul className="mt-4 divide-y divide-neutral-800">
-            {devices.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`inline-block h-2.5 w-2.5 rounded-full ${d.connected ? 'bg-emerald-400' : 'bg-neutral-600'}`}
-                    title={d.connected ? 'online' : 'offline'}
-                  />
-                  <div>
-                    <p className="font-medium">
-                      {d.name}{' '}
-                      <span className="text-sm font-normal text-neutral-400">
-                        · {d.platform} · {d.device_type}
-                      </span>
-                    </p>
-                    <p className="text-xs text-neutral-500">
-                      {d.connected ? 'online' : `last seen ${formatLastSeen(d.last_seen_at)}`}
-                    </p>
-                  </div>
-                </div>
-                {confirmID === d.id ? (
-                  <span className="flex items-center gap-2 text-sm">
-                    <span className="text-red-300">Revoke?</span>
-                    <button
-                      onClick={() => {
-                        void revoke(d.id)
-                        setConfirmID(null)
-                      }}
-                      className="rounded-md bg-red-500 px-3 py-1 font-medium text-white hover:bg-red-400"
-                    >
-                      Yes
-                    </button>
-                    <button
-                      onClick={() => setConfirmID(null)}
-                      className="rounded-md bg-neutral-700 px-3 py-1 hover:bg-neutral-600"
-                    >
-                      No
-                    </button>
-                  </span>
+            <div className="mt-5 flex flex-col items-center gap-4">
+              <div className="gb-qr-ground border-[3px] border-ink p-3 shadow-brutal">
+                {pairing ? (
+                  <QRCodeSVG value={pairing.pairing_url} size={200} />
                 ) : (
-                  <button
-                    onClick={() => setConfirmID(d.id)}
-                    className="rounded-md bg-neutral-800 px-3 py-1 text-sm text-red-300 hover:bg-neutral-700"
-                  >
-                    Revoke
-                  </button>
+                  <div className="grid size-[200px] place-items-center font-sans text-sm text-ink/70">
+                    {loading ? 'Generating QR' : 'No QR code'}
+                  </div>
                 )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+              </div>
 
-      <TransferPanel isHost />
+              <p className="font-sans text-sm font-bold">
+                Code expires in{' '}
+                <Badge variant="blue" className="ml-1 align-middle tabular-nums">
+                  {countdown}
+                </Badge>
+              </p>
+
+              {pairing?.certificate_fingerprint && (
+                <div className="w-full border-[3px] border-ink bg-surface px-3 py-2">
+                  <p className="font-sans text-sm font-bold">Certificate fingerprint</p>
+                  <p className="mt-1 font-mono text-[11px] break-all text-ink/80">
+                    {pairing.certificate_fingerprint}
+                  </p>
+                  <p className="mt-1 font-sans text-xs text-ink/70">
+                    On the phone, compare this with the certificate warning before continuing.
+                  </p>
+                </div>
+              )}
+
+              <Button onClick={() => void createPairing()} className="w-full">
+                <RefreshCw aria-hidden="true" /> Generate new QR code
+              </Button>
+
+              {pairing && pairing.pairing_urls && pairing.pairing_urls.length > 1 && (
+                <details className="group w-full border-[3px] border-ink bg-paper px-3 py-2 text-sm shadow-brutal-sm">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-sans text-sm font-bold [&::-webkit-details-marker]:hidden">
+                    Phone cannot reach this address?
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-ink transition-transform duration-100 group-open:rotate-180"
+                    />
+                  </summary>
+                  <p className="mt-2 text-sm leading-relaxed text-ink/85">
+                    QR uses{' '}
+                    {
+                      (() => {
+                        try {
+                          return new URL(pairing.pairing_url).host
+                        } catch {
+                          return pairing.pairing_url
+                        }
+                      })()
+                    }
+                    . If the phone cannot reach it (for example on a phone hotspot), set{' '}
+                    <code className="bg-accent px-1 py-0.5 font-mono text-xs text-surface">
+                      GOBRIDGE_ADVERTISE_HOST
+                    </code>{' '}
+                    to this PC Wi-Fi address on that network and restart. Other addresses on this PC:{' '}
+                    {pairing.pairing_urls
+                      .map((u) => {
+                        try {
+                          return new URL(u).host
+                        } catch {
+                          return u
+                        }
+                      })
+                      .join(', ')}
+                  </p>
+                </details>
+              )}
+            </div>
+          </Card>
+
+          <Card className="p-5 sm:p-6" aria-labelledby="devices-heading">
+            <CardHeader>
+              <CardTitle id="devices-heading">Paired devices</CardTitle>
+              <Badge variant="paper">{devices.length}</Badge>
+            </CardHeader>
+
+            {devices.length === 0 ? (
+              <p className="mt-3 font-sans text-sm text-ink/80">
+                No devices paired yet. Scan the QR code above with a phone.
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y-[3px] divide-ink">
+                {devices.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="grid size-10 shrink-0 place-items-center border-[3px] border-ink bg-accent text-surface"
+                      >
+                        <Smartphone className="size-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="font-display font-black [overflow-wrap:anywhere]">{d.name}</p>
+                        <p className="font-mono text-[11px] text-ink/80">
+                          {d.platform}, {d.device_type}.{' '}
+                          {d.connected ? 'Online now' : `Last seen ${formatDateTime(d.last_seen_at)}`}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={d.connected ? 'blue' : 'muted'}>
+                        {d.connected ? 'Online' : 'Offline'}
+                      </Badge>
+                      <Confirm
+                        trigger={
+                          <Button size="sm" variant="outline">
+                            Revoke
+                          </Button>
+                        }
+                        title={`Revoke ${d.name}?`}
+                        description="This device loses access immediately and must pair again."
+                        confirmLabel="Revoke device"
+                        onConfirm={() => void revoke(d.id)}
+                      />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <TransferPanel isHost />
+      </div>
     </main>
   )
 }

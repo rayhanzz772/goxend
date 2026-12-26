@@ -30,6 +30,11 @@ web/dist/*
 data/*
 !data/.gitkeep
 
+# Windows release artifacts
+/build/
+/dist/
+cmd/gobridge/resource.syso
+
 # IDE
 .vscode/
 .idea/

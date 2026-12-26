@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 
+import { Badge } from '../components/ui/badge'
+import { cn } from '../lib/utils'
 import { useDevicesStore } from '../store/devices'
 
-export default function ConnectionPill() {
+export default function ConnectionPill({ className }: { className?: string }) {
   const connection = useDevicesStore((s) => s.connection)
   const [browserOnline, setBrowserOnline] = useState(navigator.onLine)
 
@@ -17,22 +19,19 @@ export default function ConnectionPill() {
     }
   }, [])
 
-  const styles = {
-    online: 'bg-emerald-950/60 text-emerald-300',
-    connecting: 'bg-amber-950/60 text-amber-300',
-    offline: 'bg-red-950/60 text-red-300',
-  }[connection]
-  const label = connection === 'online' ? 'Live' : connection === 'connecting' ? 'Reconnecting…' : 'Offline'
+  const variant = connection === 'online' ? 'blue' : connection === 'connecting' ? 'orange' : 'ink'
+  const label = connection === 'online' ? 'Live' : connection === 'connecting' ? 'Reconnecting' : 'Offline'
 
   return (
-    <>
-      <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${styles}`}>
-        <span className="h-2 w-2 rounded-full bg-current" />
+    <div className={cn('flex flex-col gap-1', className ?? 'items-end')}>
+      <Badge variant={variant} role="status" aria-live="polite">
         {label}
-      </span>
+      </Badge>
       {!browserOnline && (
-        <p className="text-sm text-red-300">No network connection — reconnecting automatically when it returns.</p>
+        <p className="font-sans text-sm font-medium text-ink" role="status">
+          No network. Reconnecting automatically when it returns.
+        </p>
       )}
-    </>
+    </div>
   )
 }

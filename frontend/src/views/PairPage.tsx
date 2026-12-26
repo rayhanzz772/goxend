@@ -1,5 +1,10 @@
+import { CircleAlert, CircleCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 
+import { Alert, AlertDescription } from '../components/ui/alert'
+import { Button } from '../components/ui/button'
+import { Card, CardDescription } from '../components/ui/card'
+import { Input } from '../components/ui/input'
 import { ApiError, joinPairing } from '../lib/api'
 
 type Phase = 'idle' | 'submitting' | 'success' | 'error'
@@ -21,7 +26,9 @@ function guessPlatform(): { platform: string; deviceType: string; defaultName: s
 }
 
 export default function PairPage() {
-  const token = useMemo(() => new URLSearchParams(window.location.search).get('token') ?? '', [])
+  const params = useMemo(() => new URLSearchParams(window.location.search), [])
+  const token = params.get('token') ?? ''
+  const fingerprint = params.get('fp') ?? ''
   const guess = useMemo(() => guessPlatform(), [])
   const [name, setName] = useState(guess.defaultName)
   const [phase, setPhase] = useState<Phase>('idle')
@@ -52,46 +59,83 @@ export default function PairPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-neutral-100">
-      <section className="w-full max-w-sm rounded-2xl border border-neutral-800 bg-neutral-900 p-6">
-        <h1 className="text-xl font-semibold">Pair this device</h1>
-        <p className="mt-1 text-sm text-neutral-400">
-          Connect to the GoBridge host on this network as:
-        </p>
-        <label className="mt-4 block text-sm text-neutral-300" htmlFor="device-name">
-          Device name
-        </label>
-        <input
-          id="device-name"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={64}
-          disabled={phase === 'submitting' || phase === 'success'}
-          className="mt-1 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-neutral-100 outline-none focus:border-neutral-400 disabled:opacity-50"
-        />
+    <main className="relative grid min-h-[calc(100vh-36px)] place-items-center overflow-x-clip px-4 py-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-10 left-[8%] hidden size-24 rotate-12 border-[3px] border-ink bg-primary shadow-brutal lg:block"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute right-[10%] bottom-12 hidden size-32 border-[3px] border-ink bg-accent shadow-brutal lg:block"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/3 right-[22%] hidden size-10 -rotate-12 border-[3px] border-ink bg-ink shadow-brutal-sm xl:block"
+      />
 
-        {phase === 'error' && message && (
-          <p className="mt-4 rounded-lg bg-red-950/60 px-3 py-2 text-sm text-red-300" role="alert">
-            {message}
-          </p>
-        )}
-        {phase === 'success' && (
-          <p className="mt-4 rounded-lg bg-emerald-950/60 px-3 py-2 text-sm text-emerald-300">
-            Paired successfully. Redirecting…
-          </p>
-        )}
+      <Card className="relative w-full max-w-md p-6 sm:p-8">
+        <h1 className="font-display text-3xl leading-[0.95] font-black">Pair this device</h1>
+        <CardDescription className="mt-2">
+          Connect to the GoBridge host on this network.
+        </CardDescription>
 
-        <button
-          onClick={() => void submit()}
-          disabled={phase === 'submitting' || phase === 'success' || !token}
-          className="mt-5 w-full rounded-lg bg-white px-4 py-2.5 font-medium text-neutral-900 transition hover:bg-neutral-200 disabled:opacity-50"
+        <form
+          className="mt-5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void submit()
+          }}
         >
-          {phase === 'submitting' ? 'Pairing…' : 'Pair device'}
-        </button>
-        {!token && (
-          <p className="mt-3 text-sm text-red-300">No pairing code found in this link. Scan the host QR code.</p>
-        )}
-      </section>
+          <label htmlFor="device-name" className="mb-1 block font-sans text-sm font-bold">
+            Device name
+          </label>
+
+          {fingerprint && (
+            <Alert className="mb-4">
+              <CircleAlert aria-hidden="true" />
+              <AlertDescription>
+                Host certificate fingerprint: <span className="font-mono break-all">{fingerprint}</span> — check it
+                matches the host screen before pairing.
+              </AlertDescription>
+            </Alert>
+          )}
+          <Input
+            id="device-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={64}
+            disabled={phase === 'submitting' || phase === 'success'}
+          />
+
+          {phase === 'error' && message && (
+            <Alert variant="destructive" className="mt-4">
+              <CircleAlert aria-hidden="true" />
+              <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          )}
+          {phase === 'success' && (
+            <Alert variant="success" className="mt-4">
+              <CircleCheck aria-hidden="true" />
+              <AlertDescription>Paired successfully. Redirecting.</AlertDescription>
+            </Alert>
+          )}
+          {!token && (
+            <Alert variant="default" className="mt-4">
+              <CircleAlert aria-hidden="true" />
+              <AlertDescription>No pairing code found in this link. Scan the host QR code.</AlertDescription>
+            </Alert>
+          )}
+
+          <Button
+            type="submit"
+            size="lg"
+            className="mt-5 w-full"
+            disabled={phase === 'submitting' || phase === 'success' || !token}
+          >
+            {phase === 'submitting' ? 'Pairing' : 'Pair device'}
+          </Button>
+        </form>
+      </Card>
     </main>
   )
 }
