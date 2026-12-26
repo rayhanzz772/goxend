@@ -1,0 +1,34 @@
+version: '3'
+
+tasks:
+  fmt:
+    desc: Merapikan file Go
+    cmds:
+      - powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 fmt
+
+  check:
+    desc: Cek format, vet, test, build
+    cmds:
+      - powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 check
+
+  migrate:
+    desc: Jalankan migrations/*.sql
+    cmds:
+      - powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 migrate
+
+  seed:
+    desc: Isi data contoh
+    cmds:
+      - powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 seed
+
+  dev:
+    desc: Jalankan server
+    cmds:
+      - powershell -NoLogo -NoProfile -ExecutionPolicy Bypass -File ./scripts/dev.ps1 run
+
+  all:
+    desc: fmt + check + migrate
+    cmds:
+      - task: fmt
+      - task: check
+      - task: migrate
