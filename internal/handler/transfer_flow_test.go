@@ -15,13 +15,13 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/handler"
-	"gobridge/internal/middleware"
-	"gobridge/internal/repository"
-	"gobridge/internal/service"
-	"gobridge/internal/storage"
-	"gobridge/internal/transport/websocket"
+	"goxend/internal/domain"
+	"goxend/internal/handler"
+	"goxend/internal/middleware"
+	"goxend/internal/repository"
+	"goxend/internal/service"
+	"goxend/internal/storage"
+	"goxend/internal/transport/websocket"
 )
 
 type transferEnv struct {

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"gobridge/internal/domain"
+	"goxend/internal/domain"
 )
 
 func TestPersistRoundTrip(t *testing.T) {

@@ -12,7 +12,7 @@ import (
 func TestHealth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.GET("/api/v1/health", NewHealth("GoBridge", "0.1.0").Get)
+	r.GET("/api/v1/health", NewHealth("GoXend", "0.1.0").Get)
 
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/health", nil))
@@ -33,7 +33,7 @@ func TestHealth(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if !body.Success || body.Message != "GoBridge is running" || body.Data.Status != "healthy" || body.Data.Name != "GoBridge" || body.Data.Version != "0.1.0" || body.Meta != nil {
+	if !body.Success || body.Message != "GoXend is running" || body.Data.Status != "healthy" || body.Data.Name != "GoXend" || body.Data.Version != "0.1.0" || body.Meta != nil {
 		t.Errorf("unexpected body: %+v", body)
 	}
 }

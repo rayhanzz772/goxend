@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"gobridge/internal/domain"
+	"goxend/internal/domain"
 )
 
 const PairingTTL = 3 * time.Minute

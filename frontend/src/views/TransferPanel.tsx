@@ -1,6 +1,6 @@
 import type { VariantProps } from 'class-variance-authority'
 import { ArrowDownToLine, ArrowUpFromLine, Check, CircleAlert, Download, RotateCcw, Send, Upload, X } from 'lucide-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 import { Alert, AlertDescription } from '../components/ui/alert'
 import { Badge, type badgeVariants } from '../components/ui/badge'
@@ -39,7 +39,18 @@ const STATUS_VARIANT: Record<Transfer['status'], BadgeVariant> = {
 
 const TERMINAL = ['completed', 'failed', 'rejected', 'cancelled']
 
-export default function TransferPanel({ isHost }: { isHost: boolean }) {
+export interface TransferPanelParts {
+  sendCard: ReactNode
+  listCard: ReactNode
+}
+
+export default function TransferPanel({
+  isHost,
+  children,
+}: {
+  isHost: boolean
+  children?: (parts: TransferPanelParts) => ReactNode
+}) {
   const { transfers, progress, files, uploadingID, error, fetchTransfers, sendFile, setFile, accept, reject, cancel, uploadNow } =
     useTransfersStore()
   const devices = useDevicesStore((s) => s.devices)
@@ -220,8 +231,7 @@ export default function TransferPanel({ isHost }: { isHost: boolean }) {
       </section>
     )
 
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
+  const sendCard = (
       <Card className="p-5 sm:p-6" aria-labelledby="send-heading">
         <CardHeader>
           <div>
@@ -303,7 +313,10 @@ export default function TransferPanel({ isHost }: { isHost: boolean }) {
           </Alert>
         )}
       </Card>
+  )
 
+  const listCard = (
+    <>
       <Card className="p-5 sm:p-6" aria-labelledby="transfers-heading">
         <CardTitle id="transfers-heading">Transfers</CardTitle>
         <Tabs value={tab} onValueChange={setTab} className="mt-4">
@@ -355,8 +368,18 @@ export default function TransferPanel({ isHost }: { isHost: boolean }) {
       </Card>
 
       {transfers.length === 0 && (
-        <p className="text-center font-sans text-sm text-ink/70">No transfers yet.</p>
+        <p className="mt-4 text-center font-sans text-sm text-ink/70">No transfers yet.</p>
       )}
+    </>
+  )
+
+  if (children) {
+    return <>{children({ sendCard, listCard })}</>
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-6">
+      {sendCard}
+      {listCard}
     </div>
   )
 }

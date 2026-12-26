@@ -32,11 +32,11 @@ function Gate() {
             aria-hidden="true"
             className="grid size-14 place-items-center border-[3px] border-ink gb-mark font-display text-xl font-black shadow-brutal"
           >
-            GB
+            GX
           </span>
           <p className="flex items-center gap-2 font-sans text-sm font-bold text-ink">
             <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
-            Connecting to GoBridge
+            Connecting to GoXend
           </p>
         </div>
       </main>

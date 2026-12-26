@@ -1,4 +1,4 @@
-import { CircleAlert, ChevronDown, QrCode, RefreshCw, Smartphone } from 'lucide-react'
+import { CircleAlert, ChevronDown, Fingerprint, RefreshCw, Smartphone } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 
@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
 import { Button } from '../components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip'
 import { cn } from '../lib/utils'
 import { formatDateTime } from '../lib/format'
 import { useDevicesStore } from '../store/devices'
@@ -51,7 +52,7 @@ export default function HostDashboard() {
             aria-hidden="true"
             className="grid size-12 shrink-0 place-items-center border-[3px] border-ink gb-mark font-display text-lg font-black shadow-brutal-sm"
           >
-            GB
+            GX
           </span>
           <div className="min-w-0">
             <p className="mt-2 font-sans text-sm font-medium text-ink/80">
@@ -86,52 +87,55 @@ export default function HostDashboard() {
               aria-hidden="true"
               className="hazard-stripes -mx-5 -mt-5 mb-5 h-3 border-b-[3px] border-ink sm:-mx-6 sm:-mt-6"
             />
-            <CardHeader>
+            <CardHeader className="flex-wrap">
               <div>
                 <CardTitle id="pair-heading">Pair a device</CardTitle>
                 <CardDescription>Scan with your phone camera.</CardDescription>
               </div>
-              <span
-                aria-hidden="true"
-                className="grid size-10 shrink-0 place-items-center border-[3px] border-ink bg-primary shadow-brutal-sm"
-              >
-                <QrCode className="size-5" />
-              </span>
+              <Button size="icon" onClick={() => void createPairing()} aria-label="Generate new QR code" title="Generate new QR code">
+                <RefreshCw aria-hidden="true" />
+              </Button>
             </CardHeader>
 
             <div className="mt-5 flex flex-col items-center gap-4">
               <div className="gb-qr-ground border-[3px] border-ink p-3 shadow-brutal">
                 {pairing ? (
-                  <QRCodeSVG value={pairing.pairing_url} size={200} />
+                  <QRCodeSVG value={pairing.pairing_url} size={168} />
                 ) : (
-                  <div className="grid size-[200px] place-items-center font-sans text-sm text-ink/70">
+                  <div className="grid size-[168px] place-items-center font-sans text-sm text-ink/70">
                     {loading ? 'Generating QR' : 'No QR code'}
                   </div>
                 )}
               </div>
 
-              <p className="font-sans text-sm font-bold">
-                Code expires in{' '}
-                <Badge variant="blue" className="ml-1 align-middle tabular-nums">
-                  {countdown}
-                </Badge>
-              </p>
-
-              {pairing?.certificate_fingerprint && (
-                <div className="w-full border-[3px] border-ink bg-surface px-3 py-2">
-                  <p className="font-sans text-sm font-bold">Certificate fingerprint</p>
-                  <p className="mt-1 font-mono text-[11px] break-all text-ink/80">
-                    {pairing.certificate_fingerprint}
-                  </p>
-                  <p className="mt-1 font-sans text-xs text-ink/70">
-                    On the phone, compare this with the certificate warning before continuing.
-                  </p>
-                </div>
-              )}
-
-              <Button onClick={() => void createPairing()} className="w-full">
-                <RefreshCw aria-hidden="true" /> Generate new QR code
-              </Button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <p className="font-sans text-sm font-bold">
+                  Code expires in{' '}
+                  <Badge variant="blue" className="ml-1 align-middle tabular-nums">
+                    {countdown}
+                  </Badge>
+                </p>
+                {pairing?.certificate_fingerprint && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button size="icon" variant="outline" aria-label="Show certificate fingerprint">
+                          <Fingerprint aria-hidden="true" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent sideOffset={6}>
+                        <p className="font-sans text-sm font-bold">Certificate fingerprint</p>
+                        <p className="mt-1 font-mono text-[11px] break-all text-ink/80">
+                          {pairing.certificate_fingerprint}
+                        </p>
+                        <p className="mt-1 font-sans text-xs text-ink/70">
+                          On the phone, compare this with the certificate warning before continuing.
+                        </p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </div>
 
               {pairing && pairing.pairing_urls && pairing.pairing_urls.length > 1 && (
                 <details className="group w-full border-[3px] border-ink bg-paper px-3 py-2 text-sm shadow-brutal-sm">
@@ -155,7 +159,7 @@ export default function HostDashboard() {
                     }
                     . If the phone cannot reach it (for example on a phone hotspot), set{' '}
                     <code className="bg-accent px-1 py-0.5 font-mono text-xs text-surface">
-                      GOBRIDGE_ADVERTISE_HOST
+                      GOXEND_ADVERTISE_HOST
                     </code>{' '}
                     to this PC Wi-Fi address on that network and restart. Other addresses on this PC:{' '}
                     {pairing.pairing_urls
@@ -181,7 +185,7 @@ export default function HostDashboard() {
 
             {devices.length === 0 ? (
               <p className="mt-3 font-sans text-sm text-ink/80">
-                No devices paired yet. Scan the QR code above with a phone.
+                No devices paired yet. Scan the QR code with a phone camera.
               </p>
             ) : (
               <ul className="mt-3 divide-y-[3px] divide-ink">

@@ -3,7 +3,7 @@ package service
 import (
 	"time"
 
-	"gobridge/internal/domain"
+	"goxend/internal/domain"
 )
 
 // Repository is the storage contract services depend on (consumer-defined interface).

@@ -7,11 +7,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/service"
+	"goxend/internal/domain"
+	"goxend/internal/service"
 )
 
-const SessionCookie = "gobridge_session"
+const SessionCookie = "goxend_session"
 
 // AdvertiseProvider returns the primary advertise base URL and all candidate
 // bases (primary first), reflecting current network state.
@@ -42,7 +42,7 @@ func (h *Pairing) Cert(c *gin.Context) {
 		Fail(c, http.StatusNotFound, "NOT_FOUND", "No certificate configured")
 		return
 	}
-	c.Header("Content-Disposition", `attachment; filename="gobridge-ca.pem"`)
+	c.Header("Content-Disposition", `attachment; filename="goxend-ca.pem"`)
 	c.Data(http.StatusOK, "application/x-pem-file", h.certPEM())
 }
 

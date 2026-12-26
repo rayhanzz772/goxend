@@ -9,7 +9,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// InstallTrustedCert adds the self-signed GoBridge certificate to the current
+// InstallTrustedCert adds the self-signed GoXend certificate to the current
 // user's Trusted Root store so WebView2 trusts the local HTTPS server.
 // It is idempotent (ADD_REPLACE_EXISTING).
 func InstallTrustedCert(pemBytes []byte) error {

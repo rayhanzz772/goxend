@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/config"
-	"gobridge/internal/handler"
-	"gobridge/internal/middleware"
+	"goxend/internal/config"
+	"goxend/internal/handler"
+	"goxend/internal/middleware"
 )
 
 type Deps struct {

@@ -9,17 +9,17 @@
     "FileSubType": "00"
   },
   "StringFileInfo": {
-    "CompanyName": "GoBridge",
+    "CompanyName": "GoXend",
     "FileDescription": "Local wireless file transfer",
     "FileVersion": "0.1.0",
-    "InternalName": "GoBridge",
+    "InternalName": "GoXend",
     "LegalCopyright": "",
-    "OriginalFilename": "gobridge.exe",
-    "ProductName": "GoBridge",
+    "OriginalFilename": "goxend.exe",
+    "ProductName": "GoXend",
     "ProductVersion": "0.1.0"
   },
   "VarFileInfo": {
     "Translation": { "LangID": "0409", "CharsetID": "04B0" }
   },
-  "IconPath": "gobridge.ico"
+  "IconPath": "goxend.ico"
 }

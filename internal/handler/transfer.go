@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/service"
+	"goxend/internal/domain"
+	"goxend/internal/service"
 )
 
 type Transfer struct {

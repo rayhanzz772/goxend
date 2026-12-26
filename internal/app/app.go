@@ -17,18 +17,18 @@ import (
 	"syscall"
 	"time"
 
-	"gobridge/internal/cert"
-	"gobridge/internal/config"
-	"gobridge/internal/discovery"
-	"gobridge/internal/handler"
-	"gobridge/internal/middleware"
-	"gobridge/internal/platform/windows"
-	"gobridge/internal/repository"
-	"gobridge/internal/server"
-	"gobridge/internal/service"
-	"gobridge/internal/storage"
-	"gobridge/internal/transport/websocket"
-	"gobridge/web"
+	"goxend/internal/cert"
+	"goxend/internal/config"
+	"goxend/internal/discovery"
+	"goxend/internal/handler"
+	"goxend/internal/middleware"
+	"goxend/internal/platform/windows"
+	"goxend/internal/repository"
+	"goxend/internal/server"
+	"goxend/internal/service"
+	"goxend/internal/storage"
+	"goxend/internal/transport/websocket"
+	"goxend/web"
 )
 
 func Run() error {
@@ -205,7 +205,7 @@ headless:
 	}
 }
 
-// logWriter mirrors logs to %LOCALAPPDATA%\GoBridge\gobridge.log on Windows,
+// logWriter mirrors logs to %LOCALAPPDATA%\GoXend\goxend.log on Windows,
 // where the release binary runs without a console.
 func logWriter() io.Writer {
 	path := windows.DefaultLogPath()
@@ -229,7 +229,7 @@ func logWriter() io.Writer {
 // serverErr wraps ListenAndServe errors, calling out the single-instance case.
 func serverErr(cfg config.Config, err error) error {
 	if strings.Contains(err.Error(), "address already in use") {
-		return fmt.Errorf("GoBridge is already running or port %d is in use: %w", cfg.Port, err)
+		return fmt.Errorf("GoXend is already running or port %d is in use: %w", cfg.Port, err)
 	}
 	return fmt.Errorf("http server: %w", err)
 }
@@ -281,7 +281,7 @@ func pairingHandler(cfg config.Config, pairingSvc *service.PairingService, certM
 }
 
 // advertiseBaseURL is the base URL embedded in pairing QR codes.
-// Uses GOBRIDGE_ADVERTISE_HOST if set, else the first non-loopback IPv4.
+// Uses GOXEND_ADVERTISE_HOST if set, else the first non-loopback IPv4.
 func advertiseBaseURL(cfg config.Config) string {
 	host := cfg.AdvertiseHost
 	if strings.Contains(host, "://") {

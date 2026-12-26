@@ -1,4 +1,4 @@
-module gobridge
+module goxend
 
 go 1.27.1
 

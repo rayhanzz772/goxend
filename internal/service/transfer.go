@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/storage"
+	"goxend/internal/domain"
+	"goxend/internal/storage"
 )
 
 // Event is emitted to participants via the wired notifier (no Gin/hub types here).

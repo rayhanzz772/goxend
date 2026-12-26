@@ -46,7 +46,7 @@ export default function DeviceHome() {
           aria-hidden="true"
           className="grid size-12 place-items-center border-[3px] border-ink gb-mark font-display text-lg font-black shadow-brutal-sm"
         >
-          GB
+          GX
         </span>
         <h1 className="text-3xl leading-[0.95] font-black [overflow-wrap:break-word]">
           Connected as {me.name}

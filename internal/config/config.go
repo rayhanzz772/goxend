@@ -15,8 +15,8 @@ type Config struct {
 	Host       string
 	Port       int
 	GinMode    string
-	Window     bool // open the desktop WebView2 window (Windows release build); GOBRIDGE_WINDOW=0 for headless/browser mode
-	TLS        bool // serve HTTPS with AES-256-GCM; GOBRIDGE_TLS=0 for plain HTTP debugging
+	Window     bool // open the desktop WebView2 window (Windows release build); GOXEND_WINDOW=0 for headless/browser mode
+	TLS        bool // serve HTTPS with AES-256-GCM; GOXEND_TLS=0 for plain HTTP debugging
 
 	StoragePath string
 	StatePath   string
@@ -29,84 +29,84 @@ type Config struct {
 	MDNS          bool
 }
 
-// version is the build version injected via -ldflags "-X gobridge/internal/config.version=...".
+// version is the build version injected via -ldflags "-X goxend/internal/config.version=...".
 var version = "0.1.0"
 
 func Load() (Config, error) {
 	cfg := Config{
-		AppName:     fromEnv("GOBRIDGE_APP_NAME", "GoBridge"),
-		AppVersion:  fromEnv("GOBRIDGE_APP_VERSION", version),
-		Host:        fromEnv("GOBRIDGE_HOST", "0.0.0.0"),
+		AppName:     fromEnv("GOXEND_APP_NAME", "GoXend"),
+		AppVersion:  fromEnv("GOXEND_APP_VERSION", version),
+		Host:        fromEnv("GOXEND_HOST", "0.0.0.0"),
 		GinMode:     fromEnv("GIN_MODE", "release"),
-		StoragePath: fromEnv("GOBRIDGE_STORAGE_PATH", defaultStoragePath()),
-		StatePath:   fromEnv("GOBRIDGE_STATE_PATH", defaultStatePath()),
+		StoragePath: fromEnv("GOXEND_STORAGE_PATH", defaultStoragePath()),
+		StatePath:   fromEnv("GOXEND_STATE_PATH", defaultStatePath()),
 
 		MaxFileSize:        2 << 30, // 2 GiB
 		MaxConcurrentFiles: 3,
 
 		SessionTTL:    720 * time.Hour, // 30 days
-		AdvertiseHost: fromEnv("GOBRIDGE_ADVERTISE_HOST", ""),
+		AdvertiseHost: fromEnv("GOXEND_ADVERTISE_HOST", ""),
 		MDNS:          true,
 		Window:        true,
 		TLS:           true,
 	}
 
-	if os.Getenv("GOBRIDGE_STATE_PATH") == "" {
+	if os.Getenv("GOXEND_STATE_PATH") == "" {
 		cfg.StatePath = filepath.Join(filepath.Dir(cfg.StoragePath), "state.json")
 	}
 
-	if v := os.Getenv("GOBRIDGE_MDNS"); v != "" {
+	if v := os.Getenv("GOXEND_MDNS"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("GOBRIDGE_MDNS: %w", err)
+			return Config{}, fmt.Errorf("GOXEND_MDNS: %w", err)
 		}
 		cfg.MDNS = b
 	}
 
-	if v := os.Getenv("GOBRIDGE_WINDOW"); v != "" {
+	if v := os.Getenv("GOXEND_WINDOW"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("GOBRIDGE_WINDOW: %w", err)
+			return Config{}, fmt.Errorf("GOXEND_WINDOW: %w", err)
 		}
 		cfg.Window = b
 	}
 
-	if v := os.Getenv("GOBRIDGE_TLS"); v != "" {
+	if v := os.Getenv("GOXEND_TLS"); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("GOBRIDGE_TLS: %w", err)
+			return Config{}, fmt.Errorf("GOXEND_TLS: %w", err)
 		}
 		cfg.TLS = b
 	}
 
-	if v := os.Getenv("GOBRIDGE_SESSION_TTL"); v != "" {
+	if v := os.Getenv("GOXEND_SESSION_TTL"); v != "" {
 		d, err := time.ParseDuration(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("GOBRIDGE_SESSION_TTL: %w", err)
+			return Config{}, fmt.Errorf("GOXEND_SESSION_TTL: %w", err)
 		}
 		cfg.SessionTTL = d
 	}
 
-	if v := os.Getenv("GOBRIDGE_PORT"); v != "" {
+	if v := os.Getenv("GOXEND_PORT"); v != "" {
 		p, err := strconv.Atoi(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("GOBRIDGE_PORT: %w", err)
+			return Config{}, fmt.Errorf("GOXEND_PORT: %w", err)
 		}
 		cfg.Port = p
 	} else {
 		cfg.Port = 8787
 	}
-	if v := os.Getenv("GOBRIDGE_MAX_FILE_SIZE"); v != "" {
+	if v := os.Getenv("GOXEND_MAX_FILE_SIZE"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
-			return Config{}, fmt.Errorf("GOBRIDGE_MAX_FILE_SIZE: %w", err)
+			return Config{}, fmt.Errorf("GOXEND_MAX_FILE_SIZE: %w", err)
 		}
 		cfg.MaxFileSize = n
 	}
-	if v := os.Getenv("GOBRIDGE_MAX_CONCURRENT_FILES"); v != "" {
+	if v := os.Getenv("GOXEND_MAX_CONCURRENT_FILES"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {
-			return Config{}, fmt.Errorf("GOBRIDGE_MAX_CONCURRENT_FILES: %w", err)
+			return Config{}, fmt.Errorf("GOXEND_MAX_CONCURRENT_FILES: %w", err)
 		}
 		cfg.MaxConcurrentFiles = n
 	}
@@ -145,10 +145,10 @@ func (c Config) validate() error {
 	return nil
 }
 
-// defaultStoragePath is %LOCALAPPDATA%\GoBridge\files (fallback ./data off Windows).
+// defaultStoragePath is %LOCALAPPDATA%\GoXend\files (fallback ./data off Windows).
 func defaultStoragePath() string {
 	if v := os.Getenv("LOCALAPPDATA"); v != "" {
-		return filepath.Join(v, "GoBridge", "files")
+		return filepath.Join(v, "GoXend", "files")
 	}
 	return "data"
 }
@@ -156,7 +156,7 @@ func defaultStoragePath() string {
 // defaultStatePath is state.json next to the storage root (sibling of files/).
 func defaultStatePath() string {
 	if v := os.Getenv("LOCALAPPDATA"); v != "" {
-		return filepath.Join(v, "GoBridge", "state.json")
+		return filepath.Join(v, "GoXend", "state.json")
 	}
 	return filepath.Join(filepath.Dir(defaultStoragePath()), "state.json")
 }

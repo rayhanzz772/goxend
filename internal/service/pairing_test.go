@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/repository"
+	"goxend/internal/domain"
+	"goxend/internal/repository"
 )
 
 func newPairingSvc(repo Repository, now time.Time) *PairingService {

@@ -16,7 +16,7 @@ func NewHealth(name, version string) *Health {
 }
 
 func (h *Health) Get(c *gin.Context) {
-	OK(c, http.StatusOK, "GoBridge is running", gin.H{
+	OK(c, http.StatusOK, "GoXend is running", gin.H{
 		"status":  "healthy",
 		"name":    h.name,
 		"version": h.version,

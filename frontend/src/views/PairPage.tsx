@@ -76,7 +76,7 @@ export default function PairPage() {
       <Card className="relative w-full max-w-md p-6 sm:p-8">
         <h1 className="font-display text-3xl leading-[0.95] font-black">Pair this device</h1>
         <CardDescription className="mt-2">
-          Connect to the GoBridge host on this network.
+          Connect to the GoXend host on this network.
         </CardDescription>
 
         <form
@@ -94,7 +94,7 @@ export default function PairPage() {
             <Alert className="mb-4">
               <CircleAlert aria-hidden="true" />
               <AlertDescription>
-                Host certificate fingerprint: <span className="font-mono break-all">{fingerprint}</span> — check it
+                Host certificate fingerprint: <span className="font-mono break-all">{fingerprint}</span>. Check it
                 matches the host screen before pairing.
               </AlertDescription>
             </Alert>

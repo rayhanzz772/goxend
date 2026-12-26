@@ -11,7 +11,7 @@ import (
 	webview2 "github.com/jchv/go-webview2"
 )
 
-// OpenDesktop opens the GoBridge UI in a native WebView2 window and blocks
+// OpenDesktop opens the GoXend UI in a native WebView2 window and blocks
 // until the user closes it. The backend runs in-process, so no console flash.
 func OpenDesktop(url string) error {
 	runtime.LockOSThread()
@@ -19,7 +19,7 @@ func OpenDesktop(url string) error {
 
 	dataPath := ""
 	if v := os.Getenv("LOCALAPPDATA"); v != "" {
-		dataPath = filepath.Join(v, "GoBridge", "WebView2")
+		dataPath = filepath.Join(v, "GoXend", "WebView2")
 		_ = os.MkdirAll(dataPath, 0o755)
 	}
 
@@ -28,7 +28,7 @@ func OpenDesktop(url string) error {
 		AutoFocus: true,
 		DataPath:  dataPath,
 		WindowOptions: webview2.WindowOptions{
-			Title:  "GoBridge",
+			Title:  "GoXend",
 			Width:  1200,
 			Height: 800,
 			IconId: 32512, // IDI_APPLICATION from goversioninfo -application-icon
@@ -36,7 +36,7 @@ func OpenDesktop(url string) error {
 		},
 	})
 	if w == nil {
-		return fmt.Errorf("WebView2 runtime not available; install it from https://developer.microsoft.com/en-us/microsoft-edge/webview2/ or run with GOBRIDGE_WINDOW=0 to use a browser")
+		return fmt.Errorf("WebView2 runtime not available; install it from https://developer.microsoft.com/en-us/microsoft-edge/webview2/ or run with GOXEND_WINDOW=0 to use a browser")
 	}
 	defer w.Destroy()
 

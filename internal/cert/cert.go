@@ -165,7 +165,7 @@ func (m *Manager) generate(key *ecdsa.PrivateKey, ips []string) (*tls.Certificat
 	}
 	tmpl := &x509.Certificate{
 		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: "GoBridge", Organization: []string{"GoBridge"}},
+		Subject:      pkix.Name{CommonName: "GoXend", Organization: []string{"GoXend"}},
 		NotBefore:    time.Now().Add(-time.Hour),
 		NotAfter:     time.Now().Add(365 * 24 * time.Hour),
 		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageCertSign,

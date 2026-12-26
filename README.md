@@ -1,4 +1,4 @@
-# GoBridge
+# GoXend
 
 Local wireless file transfer between a Windows host and phones/other devices on the same
 WiFi network â€” no USB, no cloud, no internet, no account. Phase 1 is the foundation only:
@@ -19,8 +19,8 @@ backend server, health endpoint, and an embedded-frontend shell. File transfer, 
 ## Run the backend
 
 ```powershell
-go run ./cmd/gobridge
-# or: go build -o gobridge.exe ./cmd/gobridge; .\gobridge.exe
+go run ./cmd/goxend
+# or: go build -o goxend.exe ./cmd/goxend; .\goxend.exe
 ```
 
 Listens on `http://0.0.0.0:8787`. The embedded UI is served from the same port
@@ -30,12 +30,12 @@ Configuration via environment variables (defaults in `internal/config`):
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `GOBRIDGE_HOST` | `0.0.0.0` | Listen host |
-| `GOBRIDGE_PORT` | `8787` | Listen port |
-| `GOBRIDGE_STORAGE_PATH` | `data` | Local storage directory |
-| `GOBRIDGE_STATE_PATH` | `state.json` beside storage root | Persisted devices/sessions/history (Phase 5) |
-| `GOBRIDGE_MAX_FILE_SIZE` | `2147483648` | Max file size in bytes (2 GiB) |
-| `GOBRIDGE_MAX_CONCURRENT_FILES` | `3` | Max concurrent transfers |
+| `GOXEND_HOST` | `0.0.0.0` | Listen host |
+| `GOXEND_PORT` | `8787` | Listen port |
+| `GOXEND_STORAGE_PATH` | `data` | Local storage directory |
+| `GOXEND_STATE_PATH` | `state.json` beside storage root | Persisted devices/sessions/history (Phase 5) |
+| `GOXEND_MAX_FILE_SIZE` | `2147483648` | Max file size in bytes (2 GiB) |
+| `GOXEND_MAX_CONCURRENT_FILES` | `3` | Max concurrent transfers |
 | `GIN_MODE` | `release` | `debug` / `release` / `test` |
 
 ## Run the frontend (development)
@@ -59,16 +59,16 @@ npm run build
 
 ## Pairing a device (Phase 2)
 
-1. Run GoBridge on the host and open the dashboard (`http://<host-ip>:8787`). A QR code is shown; it expires in 3 minutes.
+1. Run GoXend on the host and open the dashboard (`https://<host-ip>:8787`). A QR code is shown; it expires in 3 minutes.
 2. Put the phone on the same WiFi/hotspot and scan the QR with the camera app. The browser opens `/pair?token=â€¦`.
-3. Confirm the device name and tap **Pair device**. The phone gets an HttpOnly session cookie (30-day TTL, `GOBRIDGE_SESSION_TTL` to change) and lands on its connected view.
+3. Confirm the device name and tap **Pair device**. The phone gets an HttpOnly session cookie (30-day TTL, `GOXEND_SESSION_TTL` to change) and lands on its connected view.
 4. The host dashboard lists the device with live online/offline status (WebSocket `/api/v1/events`) and a **Revoke** action that instantly invalidates the device's session and closes its socket.
 
-Security notes: pairing tokens are 256-bit `crypto/rand`, stored server-side only as SHA-256 hashes, single-use, 3-minute expiry (consumed atomically). Session tokens likewise hashed at rest; device IDs are never credentials. Traffic is encrypted with TLS dengan cipher AES-256-GCM (ECDHE) using a self-signed certificate pinned by SHA-256 fingerprint in the pairing QR â€” compare it with the host screen before accepting the phone's certificate warning. Session cookies carry the `Secure` flag over HTTPS. Keep GoBridge on a trusted local network only anyway. Host endpoints (`POST /pairing`, device list/revoke) are LAN-trusted with no host credential in Phase 2 (see `docs/architecture.md`).
+Security notes: pairing tokens are 256-bit `crypto/rand`, stored server-side only as SHA-256 hashes, single-use, 3-minute expiry (consumed atomically). Session tokens likewise hashed at rest; device IDs are never credentials. Traffic is encrypted with TLS dengan cipher AES-256-GCM (ECDHE) using a self-signed certificate pinned by SHA-256 fingerprint in the pairing QR â€” compare it with the host screen before accepting the phone's certificate warning. Session cookies carry the `Secure` flag over HTTPS. Keep GoXend on a trusted local network only anyway. Host endpoints (`POST /pairing`, device list/revoke) are LAN-trusted with no host credential in Phase 2 (see `docs/architecture.md`).
 
-**Persistence (Phase 5):** devices, session hashes, and transfer history survive restarts in a local JSON state file (default `%LOCALAPPDATA%\GoBridge\state.json`, override `GOBRIDGE_STATE_PATH`). Pairing codes stay ephemeral. Transfers that were not finished when the server stopped are marked failed ("interrupted by restart").
+**Persistence (Phase 5):** devices, session hashes, and transfer history survive restarts in a local JSON state file (default `%LOCALAPPDATA%\GoXend\state.json`, override `GOXEND_STATE_PATH`). Pairing codes stay ephemeral. Transfers that were not finished when the server stopped are marked failed ("interrupted by restart").
 
-Optional env: `GOBRIDGE_ADVERTISE_HOST` sets the IP/host placed in QR pairing URLs (auto-detected: default-route interface first, virtual/tunnel adapters skipped by default).
+Optional env: `GOXEND_ADVERTISE_HOST` sets the IP/host placed in QR pairing URLs (auto-detected: default-route interface first, virtual/tunnel adapters skipped by default).
 
 ### Phone can't reach the host (hotspot / unreachable QR)
 
@@ -80,13 +80,13 @@ Work through these in order:
    virtual-adapter address (VirtualBox `192.168.56.x`, VMware, Hyper-V, Tailscale),
    set it explicitly and restart:
    ```powershell
-   $env:GOBRIDGE_ADVERTISE_HOST = "192.168.43.10"   # this PC's Wi-Fi IP on the hotspot
-   .\gobridge.exe
+   $env:GOXEND_ADVERTISE_HOST = "192.168.43.10"   # this PC's Wi-Fi IP on the hotspot
+   .\goxend.exe
    ```
 2. **Windows Firewall.** Hotspot/Wi-Fi networks are usually *Public*, which blocks
-   inbound connections to port 8787. Allow GoBridge once (Administrator PowerShell):
+   inbound connections to port 8787. Allow GoXend once (Administrator PowerShell):
    ```powershell
-   New-NetFirewallRule -DisplayName "GoBridge" -Direction Inbound -LocalPort 8787 -Protocol TCP -Action Allow -Profile Any
+   New-NetFirewallRule -DisplayName "GoXend" -Direction Inbound -LocalPort 8787 -Protocol TCP -Action Allow -Profile Any
    ```
    (Or click **Allow access** when Windows prompts on first run of the built exe.)
 3. **Same network, really?** The phone and PC must be on the same hotspot/router â€”
@@ -108,13 +108,13 @@ pending â†’ accepted â†’ transferring â†’ completed        (rejec
 4. The recipient downloads with the **Download** button (browser-native download; files are streamed, never loaded fully into memory).
 5. Either side can cancel an active transfer; partial files are deleted. Failed/cancelled transfers clean up after themselves.
 
-Storage defaults to `%LOCALAPPDATA%\GoBridge\files` (`GOBRIDGE_STORAGE_PATH` to override); limits come from `GOBRIDGE_MAX_FILE_SIZE` (2 GiB) and `GOBRIDGE_MAX_CONCURRENT_FILES` (3 simultaneous streams, else `TRANSFER_BUSY`). Completed files and transfer records persist across restarts (Phase 5): partials are swept at startup and stored files without a completed transfer record are removed as orphans. Try an oversize file to see `PAYLOAD_TOO_LARGE`.
+Storage defaults to `%LOCALAPPDATA%\GoXend\files` (`GOXEND_STORAGE_PATH` to override); limits come from `GOXEND_MAX_FILE_SIZE` (2 GiB) and `GOXEND_MAX_CONCURRENT_FILES` (3 simultaneous streams, else `TRANSFER_BUSY`). Completed files and transfer records persist across restarts (Phase 5): partials are swept at startup and stored files without a completed transfer record are removed as orphans. Try an oversize file to see `PAYLOAD_TOO_LARGE`.
 
 Security: every transfer endpoint authenticates (device cookie or LAN-trusted host) and authorizes by sender/recipient â€” a transfer ID alone grants nothing. File content travels over TLS dengan cipher AES-256-GCM (ECDHE) with a self-signed certificate pinned by fingerprint in the QR code; at rest in `files/` it is stored unencrypted.
 
 ## Discovery & connection reliability (Phase 4)
 
-- **mDNS:** the host advertises `_gobridge._tcp.local` (`GOBRIDGE_MDNS=false` disables) for native/Bonjour clients. Browsers cannot browse mDNS â€” pairing still uses the QR code.
+- **mDNS:** the host advertises `_goxend._tcp.local` (`GOXEND_MDNS=false` disables) for native/Bonjour clients. Browsers cannot browse mDNS â€” pairing still uses the QR code.
 - **Network changes:** a watcher polls LAN addresses every 5s. On change (new WiFi/hotspot/IP) the dashboard receives `host.network_changed`, refreshes the QR with the new address automatically.
 - **Reliable WebSocket:** 15s server ping / 45s read deadline, 25s app heartbeat with pong check, jittered reconnect (1sâ†’30s), state resync (devices/me/transfers) after every reconnect, live/offline status pill, and failed uploads keep their file for one-click retry (new request, recipient accepts again â€” no resumable uploads).
 
@@ -132,12 +132,12 @@ Prerequisites: Go 1.27+, Node.js 20+, and [NSIS 3.x](https://nsis.sourceforge.io
 .\scripts\build-windows.ps1 -Version 0.1.0
 ```
 
-The script builds the frontend into `web/dist`, runs `go vet` and `go test`, generates `resource.syso` (exe icon + version info) from `packaging/windows/gobridge.ico`, cross-compiles a single `amd64` GUI binary (`-H=windowsgui`, `CGO_ENABLED=0`, version injected via `-ldflags`), builds `dist/GoBridge-<version>-win-amd64-setup.exe` with NSIS, and writes `dist/SHA256SUMS.txt`.
+The script builds the frontend into `web/dist`, runs `go vet` and `go test`, generates `resource.syso` (exe icon + version info) from `packaging/windows/goxend.ico`, cross-compiles a single `amd64` GUI binary (`-H=windowsgui`, `CGO_ENABLED=0`, version injected via `-ldflags`), builds `dist/GoXend-<version>-win-amd64-setup.exe` with NSIS, and writes `dist/SHA256SUMS.txt`.
 
-- The installer requires admin elevation to add the inbound TCP firewall rule `GoBridge` on port 8787, adds a Start Menu shortcut, and registers an uninstaller.
-- Opening GoBridge shows the dashboard in a native desktop window (Microsoft Edge WebView2, preinstalled on Windows 10/11); no browser tab opens and no console window flashes. Set `GOBRIDGE_WINDOW=0` before launch for headless/browser mode. If the WebView2 runtime is missing, install it from https://developer.microsoft.com/en-us/microsoft-edge/webview2/.
-- No console window: logs go to `%LOCALAPPDATA%\GoBridge\gobridge.log` (rotated to `.old` at 2 MB); fatal startup errors also show a MessageBox.
-- Uninstall removes the exe, shortcut and firewall rule, but keeps `%LOCALAPPDATA%\GoBridge` (`files/` and `state.json`) so transfers and pairing history survive reinstall.
+- The installer requires admin elevation to add the inbound TCP firewall rule `GoXend` on port 8787, adds a Start Menu shortcut, and registers an uninstaller.
+- Opening GoXend shows the dashboard in a native desktop window (Microsoft Edge WebView2, preinstalled on Windows 10/11); no browser tab opens and no console window flashes. Set `GOXEND_WINDOW=0` before launch for headless/browser mode. If the WebView2 runtime is missing, install it from https://developer.microsoft.com/en-us/microsoft-edge/webview2/.
+- No console window: logs go to `%LOCALAPPDATA%\GoXend\goxend.log` (rotated to `.old` at 2 MB); fatal startup errors also show a MessageBox.
+- Uninstall removes the exe, shortcut and firewall rule, but keeps `%LOCALAPPDATA%\GoXend` (`files/` and `state.json`) so transfers and pairing history survive reinstall.
 - Unsigned builds trigger Windows SmartScreen on first run; code signing is not part of this phase.
 
 ## Tests

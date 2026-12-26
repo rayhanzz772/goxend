@@ -9,7 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/handler"
+	"goxend/internal/handler"
 )
 
 const RequestIDHeader = "X-Request-ID"

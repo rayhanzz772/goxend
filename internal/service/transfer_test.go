@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/repository"
-	"gobridge/internal/storage"
+	"goxend/internal/domain"
+	"goxend/internal/repository"
+	"goxend/internal/storage"
 )
 
 func newTransferSvc(t *testing.T, repo Repository, maxSize int64, maxConcurrent int) *TransferService {

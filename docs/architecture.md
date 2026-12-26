@@ -1,6 +1,6 @@
 # Architecture
 
-GoBridge is a **modular monolith**: one Go binary, packages split by responsibility.
+GoXend is a **modular monolith**: one Go binary, packages split by responsibility.
 Handlers never contain business logic, services never depend on Gin, and Windows-specific
 code will live under `internal/platform/windows` when it exists. No database in the MVP â€”
 storage is the local filesystem.
@@ -8,7 +8,7 @@ storage is the local filesystem.
 ## Structure
 
 ```text
-cmd/gobridge/        entry point only (calls internal/app.Run)
+cmd/goxend/        entry point only (calls internal/app.Run)
 internal/
   app/               wiring, logger setup, graceful shutdown
   config/            Config struct, env overrides, validation
@@ -83,7 +83,7 @@ by SHA-256 fingerprint in the pairing QR; files at rest remain plaintext.
 
 ```text
 internal/discovery/network.go    LAN candidates + 5s change watcher
-internal/discovery/mdns.go       _gobridge._tcp.local zeroconf advertisement
+internal/discovery/mdns.go       _goxend._tcp.local zeroconf advertisement
 ```
 
 Pairing URLs are resolved per-request through a provider, so IP changes take effect
@@ -97,7 +97,7 @@ reconnect triggers, full state resync on reconnect, and same-file upload retry.
 
 ```text
 internal/repository/persist.go     versioned JSON state: atomic write-through, load + quarantine
-internal/config (StatePath)        GOBRIDGE_STATE_PATH, default state.json beside storage root
+internal/config (StatePath)        GOXEND_STATE_PATH, default state.json beside storage root
 frontend: Radix Themes + lucide-react, single dark theme, Tabs (Active/History), AlertDialog confirms
 ```
 
@@ -113,9 +113,9 @@ History is read-only in the UI; there is no delete endpoint.
 ## Phase 6 additions (Windows packaging & release)
 
 ```text
-packaging/windows/         gobridge.ico, versioninfo.json, gobridge.nsi, README.txt
+packaging/windows/         goxend.ico, versioninfo.json, goxend.nsi, README.txt
 scripts/build-windows.ps1  frontend + Go checks + goversioninfo + gui build + makensis + SHA256
-cmd/gobridge/resource.syso generated Windows icon/version resource (gitignored)
+cmd/goxend/resource.syso generated Windows icon/version resource (gitignored)
 internal/platform/windows  MessageBoxW + default log path (windows build tag, no-op elsewhere)
 internal/config.version    ldflags version stamp, also served by /api/v1/health
 ```
@@ -124,10 +124,10 @@ The release binary is a single `amd64` Windows GUI executable (`-H=windowsgui`,
 `CGO_ENABLED=0`) with the frontend embedded via `web.FS`. On Windows it opens
 the dashboard in an in-process Edge WebView2 window (`internal/platform/windows`,
 `github.com/jchv/go-webview2`, loaded at `http://127.0.0.1:<port>`) instead of a
-browser tab; closing the window shuts the server down. `GOBRIDGE_WINDOW=0`
+browser tab; closing the window shuts the server down. `GOXEND_WINDOW=0`
 disables the window (headless/browser mode, also the fallback off Windows).
-Logs are mirrored to `%LOCALAPPDATA%\GoBridge\gobridge.log` with 2 MB rotation;
+Logs are mirrored to `%LOCALAPPDATA%\GoXend\goxend.log` with 2 MB rotation;
 startup failures show a MessageBox because no console is attached. The NSIS
 installer runs elevated to add the port 8787 firewall rule and leaves
-`%LOCALAPPDATA%\GoBridge` intact on uninstall.
+`%LOCALAPPDATA%\GoXend` intact on uninstall.
 

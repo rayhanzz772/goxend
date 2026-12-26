@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"gobridge/internal/domain"
+	"goxend/internal/domain"
 )
 
 type sessionRecord struct {

@@ -8,7 +8,7 @@ import (
 
 	gorilla "github.com/gorilla/websocket"
 
-	"gobridge/internal/domain"
+	"goxend/internal/domain"
 )
 
 const (

@@ -35,8 +35,8 @@ No internal filesystem paths are ever exposed in responses.
 ```json
 {
   "success": true,
-  "message": "GoBridge is running",
-  "data": { "status": "healthy", "name": "GoBridge", "version": "0.1.0" }
+  "message": "GoXend is running",
+  "data": { "status": "healthy", "name": "GoXend", "version": "0.1.0" }
 }
 ```
 
@@ -59,7 +59,7 @@ only its SHA-256 hash is stored). Regenerating replaces the previous session.
 
 Body: `{ "token": "…", "name": "Pixel", "platform": "android", "device_type": "phone" }`
 (`name`/`platform`/`device_type` optional, validated server-side).
-On success sets the HttpOnly `gobridge_session` cookie and returns the device
+On success sets the HttpOnly `goxend_session` cookie and returns the device
 (`id`, `name`, `platform`, `device_type`, `created_at`, `last_seen_at`, `connected`).
 
 Errors: `PAIRING_INVALID` (400), `PAIRING_EXPIRED` (410), `PAIRING_USED` (409),
@@ -93,7 +93,7 @@ Errors: `VALIDATION_ERROR` 400, `TRANSFER_NOT_FOUND` 404, `FORBIDDEN` 403,
 `INVALID_STATE` 409, `PAYLOAD_TOO_LARGE` 413, `TRANSFER_SIZE_MISMATCH` 422,
 `TRANSFER_BUSY` 429, `UNAUTHORIZED` 401.
 
-Discovery: `_gobridge._tcp.local` via mDNS (TXT `app`, `version`; disable with `GOBRIDGE_MDNS=false`).
+Discovery: `_goxend._tcp.local` via mDNS (TXT `app`, `version`; disable with `GOXEND_MDNS=false`).
 Host-only event `host.network_changed` carries `{primary_url, urls}` when the LAN address set changes.
 Clients may send `{"type":"ping"}` and receive `{"type":"pong"}`; server pings every 15s,
 read deadline 45s, max frame 4 KiB.

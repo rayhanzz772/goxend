@@ -5,8 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/handler"
+	"goxend/internal/domain"
+	"goxend/internal/handler"
 )
 
 // Actor resolves the request actor for transfer endpoints:

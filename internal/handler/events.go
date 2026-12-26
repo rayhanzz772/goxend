@@ -8,8 +8,8 @@ import (
 	"github.com/gin-gonic/gin"
 	gorilla "github.com/gorilla/websocket"
 
-	"gobridge/internal/service"
-	"gobridge/internal/transport/websocket"
+	"goxend/internal/service"
+	"goxend/internal/transport/websocket"
 )
 
 const readTimeout = 45 * time.Second

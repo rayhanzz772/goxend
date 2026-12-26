@@ -6,9 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/service"
-	"gobridge/internal/transport/websocket"
+	"goxend/internal/domain"
+	"goxend/internal/service"
+	"goxend/internal/transport/websocket"
 )
 
 type Device struct {

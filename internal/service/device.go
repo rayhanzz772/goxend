@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"gobridge/internal/domain"
+	"goxend/internal/domain"
 )
 
 type DeviceService struct {

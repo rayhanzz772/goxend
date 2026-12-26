@@ -13,11 +13,11 @@ import (
 	"github.com/gin-gonic/gin"
 	gorilla "github.com/gorilla/websocket"
 
-	"gobridge/internal/handler"
-	"gobridge/internal/middleware"
-	"gobridge/internal/repository"
-	"gobridge/internal/service"
-	"gobridge/internal/transport/websocket"
+	"goxend/internal/handler"
+	"goxend/internal/middleware"
+	"goxend/internal/repository"
+	"goxend/internal/service"
+	"goxend/internal/transport/websocket"
 )
 
 func TestBroadcastHostReachesOnlyHostClients(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"github.com/grandcat/zeroconf"
 )
 
-const ServiceType = "_gobridge._tcp"
+const ServiceType = "_goxend._tcp"
 
 // Advertiser announces the service via mDNS/DNS-SD. Failure is never fatal.
 type Advertiser interface {
@@ -28,7 +28,7 @@ func NewZeroconf(instance string, port int, version string, logger *slog.Logger)
 	return &zeroconfAdvertiser{
 		instance: instance,
 		port:     port,
-		txt:      []string{"app=GoBridge", "version=" + version},
+		txt:      []string{"app=GoXend", "version=" + version},
 		logger:   logger,
 	}
 }

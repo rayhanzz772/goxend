@@ -4,8 +4,8 @@ import (
 	"log"
 	"os"
 
-	"gobridge/internal/app"
-	"gobridge/internal/platform/windows"
+	"goxend/internal/app"
+	"goxend/internal/platform/windows"
 )
 
 func main() {

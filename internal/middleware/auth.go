@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"gobridge/internal/domain"
-	"gobridge/internal/handler"
+	"goxend/internal/domain"
+	"goxend/internal/handler"
 )
 
 type SessionValidator interface {

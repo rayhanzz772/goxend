@@ -1,5 +1,5 @@
 const ITEMS = [
-  'GOBRIDGE',
+  'GOXEND',
   'LOCAL WIRELESS FILE TRANSFER',
   'NO CLOUD',
   'NO USB',

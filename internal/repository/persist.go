@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"gobridge/internal/domain"
+	"goxend/internal/domain"
 )
 
 const stateVersion = 1
