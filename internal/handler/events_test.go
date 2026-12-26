@@ -25,6 +25,11 @@ func TestBroadcastHostReachesOnlyHostClients(t *testing.T) {
 	repo := repository.New()
 	pairingSvc := service.NewPairing(repo, time.Hour)
 	deviceSvc := service.NewDevice(repo)
+	hostAuth := service.NewHostAuth(repo, time.Hour)
+	hostToken, err := hostAuth.Setup("1234")
+	if err != nil {
+		t.Fatal(err)
+	}
 	hub := websocket.NewHub(slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	token, _, _ := pairingSvc.CreatePairing(context.Background())
@@ -34,12 +39,14 @@ func TestBroadcastHostReachesOnlyHostClients(t *testing.T) {
 	}
 
 	r := gin.New()
-	r.GET("/api/v1/events", handler.NewEvents(deviceSvc, hub).Get)
+	r.GET("/api/v1/events", handler.NewEvents(deviceSvc, hub).WithHostAuth(hostAuth).Get)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/v1/events"
 
-	hostConn, _, err := gorilla.DefaultDialer.Dial(wsURL, nil)
+	hostHdr := http.Header{}
+	hostHdr.Set("Cookie", handler.HostCookie+"="+hostToken)
+	hostConn, _, err := gorilla.DefaultDialer.Dial(wsURL, hostHdr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,6 +90,11 @@ func TestWebSocketAuthAndCleanup(t *testing.T) {
 	repo := repository.New()
 	pairingSvc := service.NewPairing(repo, time.Hour)
 	deviceSvc := service.NewDevice(repo)
+	hostAuth := service.NewHostAuth(repo, time.Hour)
+	hostToken, err := hostAuth.Setup("1234")
+	if err != nil {
+		t.Fatal(err)
+	}
 	hub := websocket.NewHub(slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	token, _, _ := pairingSvc.CreatePairing(context.Background())
@@ -93,7 +105,7 @@ func TestWebSocketAuthAndCleanup(t *testing.T) {
 	_ = middleware.AuthRequired // exercised via cookie path below
 
 	r := gin.New()
-	r.GET("/api/v1/events", handler.NewEvents(deviceSvc, hub).Get)
+	r.GET("/api/v1/events", handler.NewEvents(deviceSvc, hub).WithHostAuth(hostAuth).Get)
 	srv := httptest.NewServer(r)
 	defer srv.Close()
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/api/v1/events"
@@ -121,8 +133,17 @@ func TestWebSocketAuthAndCleanup(t *testing.T) {
 		t.Fatal("device not registered in hub")
 	}
 
-	// Host (no cookie) also connects.
-	hostConn, _, err := gorilla.DefaultDialer.Dial(wsURL, nil)
+	// No cookie -> upgrade rejected (host connections need a host session).
+	if _, resp, err := gorilla.DefaultDialer.Dial(wsURL, nil); err == nil {
+		t.Fatal("no cookie should not connect")
+	} else if resp == nil || resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("no cookie: err=%v status=%v", err, resp)
+	}
+
+	// Host cookie connects.
+	hostHdr := http.Header{}
+	hostHdr.Set("Cookie", handler.HostCookie+"="+hostToken)
+	hostConn, _, err := gorilla.DefaultDialer.Dial(wsURL, hostHdr)
 	if err != nil {
 		t.Fatalf("host dial: %v", err)
 	}

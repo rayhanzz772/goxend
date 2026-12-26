@@ -26,26 +26,41 @@ var upgrader = gorilla.Upgrader{
 }
 
 type Events struct {
-	devices *service.DeviceService
-	hub     *websocket.Hub
+	devices  *service.DeviceService
+	hostAuth *service.HostAuth
+	hub      *websocket.Hub
 }
 
 func NewEvents(devices *service.DeviceService, hub *websocket.Hub) *Events {
 	return &Events{devices: devices, hub: hub}
 }
 
-// Get upgrades to WebSocket. A valid device cookie registers a device connection;
-// no cookie registers a host (dashboard) connection — LAN-trusted in Phase 2.
-// An invalid cookie is rejected, never downgraded to host.
+// WithHostAuth enables host-cookie authentication for dashboard connections.
+func (h *Events) WithHostAuth(hostAuth *service.HostAuth) *Events {
+	h.hostAuth = hostAuth
+	return h
+}
+
+// Get upgrades to WebSocket. A valid host cookie registers a host (dashboard)
+// connection; a valid device cookie registers a device connection. Anything
+// else (including no cookie) is rejected, never downgraded to host.
 func (h *Events) Get(c *gin.Context) {
 	deviceID := ""
-	if cookie, err := c.Cookie(SessionCookie); err == nil {
+	if token, err := c.Cookie(HostCookie); err == nil && token != "" {
+		if h.hostAuth == nil || h.hostAuth.ValidateHostSession(c.Request.Context(), token) != nil {
+			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required")
+			return
+		}
+	} else if cookie, err := c.Cookie(SessionCookie); err == nil && cookie != "" {
 		device, err := h.devices.ValidateSession(c.Request.Context(), cookie)
 		if err != nil {
 			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required")
 			return
 		}
 		deviceID = device.ID
+	} else {
+		Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required")
+		return
 	}
 
 	conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)

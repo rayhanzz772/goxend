@@ -3,7 +3,8 @@ GoXend â€” local wireless file transfer
 
 Start: open GoXend from the Start Menu. It opens in its own desktop window
 (Microsoft Edge WebView2, preinstalled on Windows 10/11); no browser tab opens
-and no console window flashes. Set GOXEND_WINDOW=0 before launching for
+and no console window flashes. On first run you set a 4-8 digit host PIN; enter
+it to unlock the dashboard (or preset GOXEND_HOST_PIN). Set GOXEND_WINDOW=0 before launching for
 headless mode. If the WebView2 runtime is missing, install it from
 https://developer.microsoft.com/en-us/microsoft-edge/webview2/
 Dashboard: http://<this-pc-ip>:8787 (also shown in the QR code on the host).

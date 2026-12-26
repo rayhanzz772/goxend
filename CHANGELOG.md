@@ -10,3 +10,4 @@
 - Industrial Hazard UI: safety orange marquee, hazard-striped GX icon, Archivo Black / Space Grotesk / Space Mono, 3px black borders and hard offset shadows.
 - Windows packaging: NSIS installer with firewall rule, GUI binary with native WebView2 desktop window (in-process backend, no console flash, `GOXEND_WINDOW=0` for headless), log file and fatal-error MessageBox, version stamping and SHA256 checksums.
 - TLS transport security (AES-256-GCM, ECDHE) with self-signed certificate stored beside `state.json`, auto-installed into the Windows user trust store for WebView2, and pinned by SHA-256 fingerprint in the pairing QR (`&fp=â€¦`) for phones.
+- Host PIN gate: host endpoints require a host session (PIN set on first run, scrypt-hashed, rate-limited); multi-file sending from the UI.

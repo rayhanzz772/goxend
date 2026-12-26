@@ -23,6 +23,27 @@ export interface PairingCreated {
   expires_at: string
 }
 
+export interface HostStatus {
+  pin_set: boolean
+  authenticated: boolean
+}
+
+export function getHostStatus(): Promise<HostStatus> {
+  return request<HostStatus>('/api/v1/host/status')
+}
+
+export function setupHostPIN(pin: string): Promise<{ authenticated: boolean }> {
+  return request('/api/v1/host/setup', { method: 'POST', body: JSON.stringify({ pin }) })
+}
+
+export function authHostPIN(pin: string): Promise<{ authenticated: boolean }> {
+  return request('/api/v1/host/auth', { method: 'POST', body: JSON.stringify({ pin }) })
+}
+
+export function logoutHost(): Promise<{ authenticated: boolean }> {
+  return request('/api/v1/host/logout', { method: 'POST' })
+}
+
 export class ApiError extends Error {
   status: number
   code: string

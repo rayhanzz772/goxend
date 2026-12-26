@@ -131,3 +131,20 @@ startup failures show a MessageBox because no console is attached. The NSIS
 installer runs elevated to add the port 8787 firewall rule and leaves
 `%LOCALAPPDATA%\GoXend` intact on uninstall.
 
+## Phase 7 additions (host PIN + multi-file UI)
+
+```text
+internal/service/hostauth.go   PIN setup/auth (scrypt hash, rate-limited), host sessions
+internal/middleware/host.go    HostRequired guard; actor.go now requires host or device cookie
+internal/handler/host.go       /api/v1/host/{status,setup,auth,logout}
+internal/repository            host_pin_hash + host_sessions in state.json (no version bump)
+frontend: HostPinPage gate, Lock button on dashboard, multi-file picker + Accept all
+```
+
+Host endpoints (`/pairing`, device list/revoke, host WebSocket and transfers)
+now require a host session; without a cookie the actor is rejected (no LAN-trusted
+fallback). The PIN is set on first run in the desktop window (or preset via
+`GOXEND_HOST_PIN`) and only its scrypt hash is persisted. Device pairing from a
+phone is unchanged. Multi-file sending is client-side: one transfer per file,
+accepted in bulk with Accept all; no backend batch model.
+

@@ -36,6 +36,7 @@ Configuration via environment variables (defaults in `internal/config`):
 | `GOXEND_STATE_PATH` | `state.json` beside storage root | Persisted devices/sessions/history (Phase 5) |
 | `GOXEND_MAX_FILE_SIZE` | `2147483648` | Max file size in bytes (2 GiB) |
 | `GOXEND_MAX_CONCURRENT_FILES` | `3` | Max concurrent transfers |
+| `GOXEND_HOST_PIN` | _(unset)_ | Preset host PIN (4-8 digits) applied on first run only |
 | `GIN_MODE` | `release` | `debug` / `release` / `test` |
 
 ## Run the frontend (development)
@@ -64,7 +65,7 @@ npm run build
 3. Confirm the device name and tap **Pair device**. The phone gets an HttpOnly session cookie (30-day TTL, `GOXEND_SESSION_TTL` to change) and lands on its connected view.
 4. The host dashboard lists the device with live online/offline status (WebSocket `/api/v1/events`) and a **Revoke** action that instantly invalidates the device's session and closes its socket.
 
-Security notes: pairing tokens are 256-bit `crypto/rand`, stored server-side only as SHA-256 hashes, single-use, 3-minute expiry (consumed atomically). Session tokens likewise hashed at rest; device IDs are never credentials. Traffic is encrypted with TLS dengan cipher AES-256-GCM (ECDHE) using a self-signed certificate pinned by SHA-256 fingerprint in the pairing QR â€” compare it with the host screen before accepting the phone's certificate warning. Session cookies carry the `Secure` flag over HTTPS. Keep GoXend on a trusted local network only anyway. Host endpoints (`POST /pairing`, device list/revoke) are LAN-trusted with no host credential in Phase 2 (see `docs/architecture.md`).
+Security notes: pairing tokens are 256-bit `crypto/rand`, stored server-side only as SHA-256 hashes, single-use, 3-minute expiry (consumed atomically). Session tokens likewise hashed at rest; device IDs are never credentials. Traffic is encrypted with TLS dengan cipher AES-256-GCM (ECDHE) using a self-signed certificate pinned by SHA-256 fingerprint in the pairing QR â€” compare it with the host screen before accepting the phone's certificate warning. Session cookies carry the `Secure` flag over HTTPS. Host endpoints (`POST /pairing`, device list/revoke, host transfers) require a host session: on first run you set a 4-8 digit host PIN in the desktop window (or preset `GOXEND_HOST_PIN`), stored only as a scrypt hash; wrong PINs are rate-limited. Device pairing from a phone is unchanged (QR + device cookie). See `docs/architecture.md`.
 
 **Persistence (Phase 5):** devices, session hashes, and transfer history survive restarts in a local JSON state file (default `%LOCALAPPDATA%\GoXend\state.json`, override `GOXEND_STATE_PATH`). Pairing codes stay ephemeral. Transfers that were not finished when the server stopped are marked failed ("interrupted by restart").
 

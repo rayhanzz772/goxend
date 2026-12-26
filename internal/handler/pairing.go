@@ -12,6 +12,7 @@ import (
 )
 
 const SessionCookie = "goxend_session"
+const HostCookie = "goxend_host"
 
 // AdvertiseProvider returns the primary advertise base URL and all candidate
 // bases (primary first), reflecting current network state.

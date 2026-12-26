@@ -36,6 +36,7 @@ type flowSetup struct {
 	r              *gin.Engine
 	deviceA, sessA string
 	deviceB, sessB string
+	hostSess       string
 }
 
 func setupFlow(t *testing.T) flowSetup {
@@ -44,6 +45,11 @@ func setupFlow(t *testing.T) flowSetup {
 	repo := repository.New()
 	pairingSvc := service.NewPairing(repo, time.Hour)
 	deviceSvc := service.NewDevice(repo)
+	hostAuth := service.NewHostAuth(repo, time.Hour)
+	hostSess, err := hostAuth.Setup("1234")
+	if err != nil {
+		t.Fatal(err)
+	}
 	_ = websocket.NewHub(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	st, err := storage.NewFS(t.TempDir())
 	if err != nil {
@@ -66,7 +72,7 @@ func setupFlow(t *testing.T) flowSetup {
 	bID, bSess := join("Phone B")
 
 	r := gin.New()
-	r.Use(middleware.Actor(deviceSvc))
+	r.Use(middleware.Actor(deviceSvc, hostAuth))
 	r.POST("/api/v1/transfers", handler.NewTransfer(transferSvc).Create)
 	r.GET("/api/v1/transfers", handler.NewTransfer(transferSvc).List)
 	r.GET("/api/v1/transfers/:id", handler.NewTransfer(transferSvc).Get)
@@ -75,17 +81,21 @@ func setupFlow(t *testing.T) flowSetup {
 	r.PUT("/api/v1/transfers/:id/content", handler.NewTransfer(transferSvc).Upload)
 	r.GET("/api/v1/transfers/:id/content", handler.NewTransfer(transferSvc).Download)
 	r.DELETE("/api/v1/transfers/:id", handler.NewTransfer(transferSvc).Cancel)
-	return flowSetup{r: r, deviceA: aID, sessA: aSess, deviceB: bID, sessB: bSess}
+	return flowSetup{r: r, deviceA: aID, sessA: aSess, deviceB: bID, sessB: bSess, hostSess: hostSess}
 }
 
-func call(t *testing.T, r *gin.Engine, method, path, cookie, body string) (*httptest.ResponseRecorder, transferEnv) {
+func (f flowSetup) call(t *testing.T, method, path, cookie, body string) (*httptest.ResponseRecorder, transferEnv) {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if cookie != "" {
-		req.AddCookie(&http.Cookie{Name: handler.SessionCookie, Value: cookie})
+		name := handler.SessionCookie
+		if cookie == f.hostSess {
+			name = handler.HostCookie
+		}
+		req.AddCookie(&http.Cookie{Name: name, Value: cookie})
 	}
 	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
+	f.r.ServeHTTP(w, req)
 	var env transferEnv
 	_ = json.Unmarshal(w.Body.Bytes(), &env)
 	return w, env
@@ -97,7 +107,7 @@ func TestTransferFlowBothDirections(t *testing.T) {
 	_ = host
 
 	// Host -> Phone A
-	w, env := call(t, f.r, "POST", "/api/v1/transfers", "", `{"recipient_id":"`+f.deviceA+`","file_name":"hello.txt","file_size":5,"mime_type":"text/plain"}`)
+	w, env := f.call(t, "POST", "/api/v1/transfers", f.hostSess, `{"recipient_id":"`+f.deviceA+`","file_name":"hello.txt","file_size":5,"mime_type":"text/plain"}`)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", w.Code, w.Body)
 	}
@@ -109,20 +119,20 @@ func TestTransferFlowBothDirections(t *testing.T) {
 		t.Fatalf("unexpected transfer: %+v", tr)
 	}
 	// Third device cannot see it.
-	w, _ = call(t, f.r, "GET", "/api/v1/transfers/"+tr.ID, f.sessB, "")
+	w, _ = f.call(t, "GET", "/api/v1/transfers/"+tr.ID, f.sessB, "")
 	if w.Code != http.StatusNotFound {
 		t.Errorf("third-party get: %d want 404", w.Code)
 	}
 	// Phone A accepts; host uploads; phone A downloads.
-	w, _ = call(t, f.r, "POST", "/api/v1/transfers/"+tr.ID+"/accept", f.sessA, "")
+	w, _ = f.call(t, "POST", "/api/v1/transfers/"+tr.ID+"/accept", f.sessA, "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("accept: %d %s", w.Code, w.Body)
 	}
-	w, _ = call(t, f.r, "PUT", "/api/v1/transfers/"+tr.ID+"/content", f.sessA, "hello")
+	w, _ = f.call(t, "PUT", "/api/v1/transfers/"+tr.ID+"/content", f.sessA, "hello")
 	if w.Code != http.StatusForbidden {
 		t.Errorf("recipient upload: %d want 403", w.Code)
 	}
-	w, env = call(t, f.r, "PUT", "/api/v1/transfers/"+tr.ID+"/content", "", "hello")
+	w, env = f.call(t, "PUT", "/api/v1/transfers/"+tr.ID+"/content", f.hostSess, "hello")
 	if w.Code != http.StatusOK {
 		t.Fatalf("upload: %d %s", w.Code, w.Body)
 	}
@@ -132,11 +142,11 @@ func TestTransferFlowBothDirections(t *testing.T) {
 	if done.SHA256 != hex.EncodeToString(helloHash[:]) || done.Status != domain.StatusCompleted {
 		t.Errorf("done: %+v", done)
 	}
-	w, _ = call(t, f.r, "GET", "/api/v1/transfers/"+tr.ID+"/content", "", "")
+	w, _ = f.call(t, "GET", "/api/v1/transfers/"+tr.ID+"/content", f.hostSess, "")
 	if w.Code != http.StatusForbidden {
 		t.Errorf("sender download: %d want 403", w.Code)
 	}
-	w, _ = call(t, f.r, "GET", "/api/v1/transfers/"+tr.ID+"/content", f.sessA, "")
+	w, _ = f.call(t, "GET", "/api/v1/transfers/"+tr.ID+"/content", f.sessA, "")
 	if w.Code != http.StatusOK || w.Body.String() != "hello" {
 		t.Errorf("download: %d %q", w.Code, w.Body.String())
 	}
@@ -145,29 +155,29 @@ func TestTransferFlowBothDirections(t *testing.T) {
 	}
 
 	// Phone A -> Host (reverse)
-	w, env = call(t, f.r, "POST", "/api/v1/transfers", f.sessA, `{"recipient_id":"host","file_name":"photo.jpg","file_size":4,"mime_type":"image/jpeg"}`)
+	w, env = f.call(t, "POST", "/api/v1/transfers", f.sessA, `{"recipient_id":"host","file_name":"photo.jpg","file_size":4,"mime_type":"image/jpeg"}`)
 	if w.Code != http.StatusCreated {
 		t.Fatalf("create reverse: %d %s", w.Code, w.Body)
 	}
 	var tr2 domain.Transfer
 	_ = json.Unmarshal(env.Data, &tr2)
-	w, _ = call(t, f.r, "POST", "/api/v1/transfers/"+tr2.ID+"/accept", "", "")
+	w, _ = f.call(t, "POST", "/api/v1/transfers/"+tr2.ID+"/accept", f.hostSess, "")
 	if w.Code != http.StatusOK {
 		t.Fatalf("host accept: %d %s", w.Code, w.Body)
 	}
-	w, _ = call(t, f.r, "PUT", "/api/v1/transfers/"+tr2.ID+"/content", f.sessA, "jpeg")
+	w, _ = f.call(t, "PUT", "/api/v1/transfers/"+tr2.ID+"/content", f.sessA, "jpeg")
 	if w.Code != http.StatusOK {
 		t.Fatalf("reverse upload: %d %s", w.Code, w.Body)
 	}
-	w, _ = call(t, f.r, "GET", "/api/v1/transfers/"+tr2.ID+"/content", "", "")
+	w, _ = f.call(t, "GET", "/api/v1/transfers/"+tr2.ID+"/content", f.hostSess, "")
 	if w.Code != http.StatusOK || w.Body.String() != "jpeg" {
 		t.Errorf("host download: %d %q", w.Code, w.Body.String())
 	}
 
 	// Reject path on a fresh transfer.
-	w, env = call(t, f.r, "POST", "/api/v1/transfers", "", `{"recipient_id":"`+f.deviceA+`","file_name":"no.exe","file_size":1}`)
+	w, env = f.call(t, "POST", "/api/v1/transfers", f.hostSess, `{"recipient_id":"`+f.deviceA+`","file_name":"no.exe","file_size":1}`)
 	_ = json.Unmarshal(env.Data, &tr)
-	w, env = call(t, f.r, "POST", "/api/v1/transfers/"+tr.ID+"/reject", f.sessA, "")
+	w, env = f.call(t, "POST", "/api/v1/transfers/"+tr.ID+"/reject", f.sessA, "")
 	if w.Code != http.StatusOK || env.Success != true {
 		t.Fatalf("reject: %d %s", w.Code, w.Body)
 	}

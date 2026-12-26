@@ -19,7 +19,9 @@ type Deps struct {
 	Pairing   *handler.Pairing
 	Devices   *handler.Device
 	Events    *handler.Events
+	Host      *handler.Host
 	Auth      gin.HandlerFunc
+	HostAuth  gin.HandlerFunc
 	Transfers *handler.Transfer
 	Actor     gin.HandlerFunc
 }
@@ -32,13 +34,17 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps, staticFS fs.FS) *htt
 
 	api := r.Group("/api/v1")
 	api.GET("/health", deps.Health.Get)
-	api.POST("/pairing", deps.Pairing.Create)
+	api.POST("/pairing", deps.HostAuth, deps.Pairing.Create)
 	api.POST("/pairing/join", deps.Pairing.Join)
 	api.GET("/cert", deps.Pairing.Cert)
-	// Host-side device management is LAN-trusted in Phase 2 (no host credential yet).
-	api.GET("/devices", deps.Devices.List)
+	api.GET("/host/status", deps.Host.Status)
+	api.POST("/host/setup", deps.Host.Setup)
+	api.POST("/host/auth", deps.Host.Auth)
+	api.POST("/host/logout", deps.Host.Logout)
+	// Host-side device management requires a host session (PIN-gated).
+	api.GET("/devices", deps.HostAuth, deps.Devices.List)
 	api.GET("/devices/me", deps.Auth, deps.Devices.Me)
-	api.DELETE("/devices/:id", deps.Devices.Delete)
+	api.DELETE("/devices/:id", deps.HostAuth, deps.Devices.Delete)
 	api.GET("/events", deps.Events.Get)
 
 	transfers := api.Group("/transfers", deps.Actor)

@@ -20,10 +20,12 @@ type sessionJSON struct {
 }
 
 type persistedState struct {
-	Version   int                    `json:"version"`
-	Devices   []*domain.Device       `json:"devices"`
-	Sessions  map[string]sessionJSON `json:"sessions"`
-	Transfers []*domain.Transfer     `json:"transfers"`
+	Version      int                    `json:"version"`
+	Devices      []*domain.Device       `json:"devices"`
+	Sessions     map[string]sessionJSON `json:"sessions"`
+	HostPINHash  string                 `json:"host_pin_hash,omitempty"`
+	HostSessions map[string]time.Time   `json:"host_sessions,omitempty"`
+	Transfers    []*domain.Transfer     `json:"transfers"`
 }
 
 // SetPersister installs the write-through callback invoked (under lock) after
@@ -56,6 +58,13 @@ func (r *Repository) snapshotLocked() persistedState {
 	}
 	for h, s := range r.sessions {
 		st.Sessions[h] = sessionJSON{DeviceID: s.deviceID, ExpiresAt: s.expiresAt}
+	}
+	st.HostPINHash = r.hostPINHash
+	if len(r.hostSessions) > 0 {
+		st.HostSessions = make(map[string]time.Time, len(r.hostSessions))
+		for h, exp := range r.hostSessions {
+			st.HostSessions[h] = exp
+		}
 	}
 	for _, t := range r.transfers {
 		cp := *t
@@ -142,6 +151,15 @@ func (r *Repository) LoadFile(path string, now time.Time) (recovered bool, err e
 	for h, s := range st.Sessions {
 		if _, ok := r.devices[s.DeviceID]; ok && now.Before(s.ExpiresAt) {
 			r.sessions[h] = sessionRecord{deviceID: s.DeviceID, expiresAt: s.ExpiresAt}
+		}
+	}
+	r.hostPINHash = st.HostPINHash
+	for h, exp := range st.HostSessions {
+		if now.Before(exp) {
+			if r.hostSessions == nil {
+				r.hostSessions = make(map[string]time.Time)
+			}
+			r.hostSessions[h] = exp
 		}
 	}
 	for _, t := range st.Transfers {

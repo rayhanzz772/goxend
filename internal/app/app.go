@@ -107,14 +107,23 @@ func Run() error {
 		logger.Info("tls ready", "fingerprint", mgr.Fingerprint())
 	}
 
+	hostAuth := service.NewHostAuth(repo, cfg.SessionTTL)
+	if cfg.HostPIN != "" && !hostAuth.PINSet() {
+		if _, err := hostAuth.Setup(cfg.HostPIN); err != nil {
+			logger.Warn("could not preset host PIN from GOXEND_HOST_PIN", "error", err)
+		}
+	}
+
 	deps := server.Deps{
 		Health:    handler.NewHealth(cfg.AppName, cfg.AppVersion),
 		Pairing:   pairingHandler(cfg, pairingSvc, certMgr),
 		Devices:   handler.NewDevice(deviceSvc, hub),
-		Events:    handler.NewEvents(deviceSvc, hub),
+		Events:    handler.NewEvents(deviceSvc, hub).WithHostAuth(hostAuth),
+		Host:      handler.NewHost(hostAuth),
 		Auth:      middleware.AuthRequired(deviceSvc),
+		HostAuth:  middleware.HostRequired(hostAuth),
 		Transfers: handler.NewTransfer(transferSvc),
-		Actor:     middleware.Actor(deviceSvc),
+		Actor:     middleware.Actor(deviceSvc, hostAuth),
 	}
 	httpServer := server.New(cfg, logger, deps, staticFS)
 	if certMgr != nil {

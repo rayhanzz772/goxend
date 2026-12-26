@@ -19,6 +19,12 @@ type Repository interface {
 	GetSession(hash string) (deviceID string, expiresAt time.Time, ok bool)
 	DeleteSession(hash string)
 
+	GetHostPINHash() string
+	SetHostPINHash(hash string) bool
+	CreateHostSession(hash string, expiresAt time.Time)
+	GetHostSession(hash string) (expiresAt time.Time, ok bool)
+	DeleteHostSession(hash string)
+
 	SaveTransfer(*domain.Transfer)
 	GetTransfer(id string) (*domain.Transfer, bool)
 	ListTransfers() []*domain.Transfer

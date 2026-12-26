@@ -2,29 +2,46 @@ import { LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
 import SafetyMarquee from './components/ui/safety-marquee'
+import { getHostStatus } from './lib/api'
 import { useDevicesStore } from './store/devices'
 import DeviceHome from './views/DeviceHome'
 import HostDashboard from './views/HostDashboard'
+import HostPinPage from './views/HostPinPage'
 import PairPage from './views/PairPage'
+
+type GateView = 'loading' | 'device' | 'pin' | 'dashboard'
 
 function Gate() {
   const fetchMe = useDevicesStore((s) => s.fetchMe)
-  const [probeDone, setProbeDone] = useState(false)
-  const [isDevice, setIsDevice] = useState(false)
+  const [view, setView] = useState<GateView>('loading')
+  const [pinSet, setPinSet] = useState(true)
 
   useEffect(() => {
     let alive = true
-    void fetchMe().then((ok) => {
+    void (async () => {
+      const isDevice = await fetchMe()
       if (!alive) return
-      setIsDevice(ok)
-      setProbeDone(true)
-    })
+      if (isDevice) {
+        setView('device')
+        return
+      }
+      try {
+        const status = await getHostStatus()
+        if (!alive) return
+        setPinSet(status.pin_set)
+        setView(status.pin_set && status.authenticated ? 'dashboard' : 'pin')
+      } catch {
+        if (!alive) return
+        setPinSet(true)
+        setView('pin')
+      }
+    })()
     return () => {
       alive = false
     }
   }, [fetchMe])
 
-  if (!probeDone) {
+  if (view === 'loading') {
     return (
       <main className="grid min-h-[calc(100vh-36px)] place-items-center px-4">
         <div className="flex flex-col items-center gap-4" role="status">
@@ -42,7 +59,9 @@ function Gate() {
       </main>
     )
   }
-  return isDevice ? <DeviceHome /> : <HostDashboard />
+  if (view === 'device') return <DeviceHome />
+  if (view === 'pin') return <HostPinPage pinSet={pinSet} onSuccess={() => setView('dashboard')} />
+  return <HostDashboard />
 }
 
 export default function App() {

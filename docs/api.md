@@ -43,9 +43,23 @@ No internal filesystem paths are ever exposed in responses.
 Every response carries `X-Request-ID` and security headers
 (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
 
+## Host authentication (PIN)
+
+Host endpoints require a host session (HttpOnly `goxend_host` cookie). On first
+run no PIN is set; the desktop window shows a setup gate. The PIN (4-8 digits)
+is stored only as a scrypt hash in `state.json`; wrong PINs are rate-limited
+(5 attempts/minute per remote). Device pairing from a phone is unchanged.
+
+- `GET /api/v1/host/status` → `{ "pin_set": bool, "authenticated": bool }`
+- `POST /api/v1/host/setup` `{ "pin": "1234" }` → sets PIN (409 `PIN_ALREADY_SET`
+  if set), returns authenticated host session cookie.
+- `POST /api/v1/host/auth` `{ "pin": "1234" }` → `INVALID_PIN` (401) /
+  `RATE_LIMITED` (429) on failure; sets the host cookie on success.
+- `POST /api/v1/host/logout` → revokes the host session and clears the cookie.
+
 ## Pairing & devices
 
-### `POST /api/v1/pairing` (host, LAN-trusted)
+### `POST /api/v1/pairing` (host session required)
 
 Creates the single active pairing session (3-min expiry, single-use, 256-bit token;
 only its SHA-256 hash is stored). Regenerating replaces the previous session.
@@ -65,7 +79,7 @@ On success sets the HttpOnly `goxend_session` cookie and returns the device
 Errors: `PAIRING_INVALID` (400), `PAIRING_EXPIRED` (410), `PAIRING_USED` (409),
 `VALIDATION_ERROR` (400).
 
-### `GET /api/v1/devices` (host, LAN-trusted) · `GET /api/v1/devices/me` (session cookie)
+### `GET /api/v1/devices` (host session required) · `GET /api/v1/devices/me` (session cookie)
 
 `UNAUTHORIZED` (401) without a valid session. `DELETE /api/v1/devices/:id` (host or
 self) revokes immediately: sessions deleted, WebSocket closed, `DEVICE_NOT_FOUND` (404)

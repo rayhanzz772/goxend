@@ -1,4 +1,4 @@
-import { CircleAlert, ChevronDown, Fingerprint, RefreshCw, Smartphone } from 'lucide-react'
+import { CircleAlert, ChevronDown, Fingerprint, LogOut, RefreshCw, Smartphone } from 'lucide-react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 
@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '../components/ui/card'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../components/ui/tooltip'
 import { cn } from '../lib/utils'
+import { logoutHost } from '../lib/api'
 import { formatDateTime } from '../lib/format'
 import { useDevicesStore } from '../store/devices'
 import { useHealthStore } from '../store/health'
@@ -70,6 +71,17 @@ export default function HostDashboard() {
         </div>
         <nav aria-label="System status" className="flex items-center gap-3">
           <ConnectionPill />
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label="Lock host"
+            title="Lock host"
+            onClick={() => {
+              void logoutHost().then(() => window.location.reload())
+            }}
+          >
+            <LogOut aria-hidden="true" /> Lock
+          </Button>
         </nav>
       </header>
 

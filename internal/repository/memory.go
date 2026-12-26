@@ -16,20 +16,23 @@ type sessionRecord struct {
 // Repository is the in-memory store, optionally write-through persisted to a
 // local JSON state file (see persist.go). Pairing sessions stay ephemeral.
 type Repository struct {
-	mu         sync.RWMutex
-	pairing    *domain.PairingSession
-	devices    map[string]*domain.Device
-	sessions   map[string]sessionRecord // token hash -> record
-	transfers  map[string]*domain.Transfer
-	persist    func(persistedState) error
-	persistErr func(error)
+	mu           sync.RWMutex
+	pairing      *domain.PairingSession
+	devices      map[string]*domain.Device
+	sessions     map[string]sessionRecord // token hash -> record
+	hostPINHash  string
+	hostSessions map[string]time.Time // token hash -> expiry
+	transfers    map[string]*domain.Transfer
+	persist      func(persistedState) error
+	persistErr   func(error)
 }
 
 func New() *Repository {
 	return &Repository{
-		devices:   make(map[string]*domain.Device),
-		sessions:  make(map[string]sessionRecord),
-		transfers: make(map[string]*domain.Transfer),
+		devices:      make(map[string]*domain.Device),
+		sessions:     make(map[string]sessionRecord),
+		hostSessions: make(map[string]time.Time),
+		transfers:    make(map[string]*domain.Transfer),
 	}
 }
 
@@ -132,6 +135,50 @@ func (r *Repository) DeleteSession(hash string) {
 	defer r.mu.Unlock()
 	if _, ok := r.sessions[hash]; ok {
 		delete(r.sessions, hash)
+		r.saveLocked()
+	}
+}
+
+func (r *Repository) GetHostPINHash() string {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.hostPINHash
+}
+
+// SetHostPINHash stores the PIN hash only when none is set yet.
+func (r *Repository) SetHostPINHash(hash string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.hostPINHash != "" {
+		return false
+	}
+	r.hostPINHash = hash
+	r.saveLocked()
+	return true
+}
+
+func (r *Repository) CreateHostSession(hash string, expiresAt time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.hostSessions == nil {
+		r.hostSessions = make(map[string]time.Time)
+	}
+	r.hostSessions[hash] = expiresAt
+	r.saveLocked()
+}
+
+func (r *Repository) GetHostSession(hash string) (time.Time, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	exp, ok := r.hostSessions[hash]
+	return exp, ok
+}
+
+func (r *Repository) DeleteHostSession(hash string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if _, ok := r.hostSessions[hash]; ok {
+		delete(r.hostSessions, hash)
 		r.saveLocked()
 	}
 }

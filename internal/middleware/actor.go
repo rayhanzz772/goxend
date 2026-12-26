@@ -10,14 +10,24 @@ import (
 )
 
 // Actor resolves the request actor for transfer endpoints:
-// a valid session cookie -> that device; no cookie -> the LAN-trusted host pseudo-device.
-// An invalid cookie is rejected (401), never downgraded to host.
-func Actor(v SessionValidator) gin.HandlerFunc {
+// a valid host cookie -> host; a valid device cookie -> that device;
+// anything else (including no cookie) -> 401.
+func Actor(v SessionValidator, hv HostSessionValidator) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		cookie, err := c.Cookie(handler.SessionCookie)
-		if err != nil {
+		if token, err := c.Cookie(handler.HostCookie); err == nil && token != "" {
+			if hv == nil || hv.ValidateHostSession(c.Request.Context(), token) != nil {
+				handler.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required")
+				c.Abort()
+				return
+			}
 			c.Set("actor_id", domain.HostDeviceID)
 			c.Next()
+			return
+		}
+		cookie, err := c.Cookie(handler.SessionCookie)
+		if err != nil || cookie == "" {
+			handler.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "Authentication required")
+			c.Abort()
 			return
 		}
 		device, err := v.ValidateSession(c.Request.Context(), cookie)

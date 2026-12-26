@@ -58,7 +58,7 @@ export default function TransferPanel({
   const actorID = isHost ? 'host' : (me?.id ?? '')
 
   const [recipientID, setRecipientID] = useState('')
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
   const [tab, setTab] = useState('active')
   const repickRefs = useRef<Record<string, HTMLInputElement | null>>({})
 
@@ -85,6 +85,10 @@ export default function TransferPanel({
     const showBar = t.status === 'transferring' || uploadingID === t.id
     const peerID = isSender ? t.recipient_id : t.sender_id
     const when = t.completed_at ?? t.created_at
+    const dot = t.file_name.lastIndexOf('.')
+    const hasExt = dot > 0 && dot < t.file_name.length - 1
+    const stem = hasExt ? t.file_name.slice(0, dot) : t.file_name
+    const ext = hasExt ? t.file_name.slice(dot) : ''
 
     return (
       <div className="py-4">
@@ -102,7 +106,10 @@ export default function TransferPanel({
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="min-w-0 font-display font-bold [overflow-wrap:anywhere]">{t.file_name}</p>
+                <p className="flex min-w-0 items-baseline font-display font-bold" title={t.file_name}>
+                  <span className="truncate">{stem}</span>
+                  {ext && <span className="shrink-0">{ext}</span>}
+                </p>
                 <Badge variant={STATUS_VARIANT[t.status]}>{STATUS_LABEL[t.status]}</Badge>
               </div>
               <p className="mt-1 font-mono text-[11px] text-ink/80">
@@ -277,32 +284,53 @@ export default function TransferPanel({
 
           <div className="min-w-0">
             <label htmlFor="send-file" className="mb-1 block font-sans text-sm font-bold">
-              File
+              Files
             </label>
             <Input
               id="send-file"
               type="file"
-              aria-label="File to send"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] ?? null)}
+              multiple
+              aria-label="Files to send"
+              onChange={(e) => setSelectedFiles(e.target.files ? Array.from(e.target.files) : [])}
               className="h-auto cursor-pointer py-2 text-sm file:mr-3 file:cursor-pointer file:border-[3px] file:border-ink file:bg-accent file:px-3 file:py-1.5 file:font-mono file:text-xs file:font-bold file:text-surface file:shadow-brutal-sm"
             />
-            {selectedFile && (
-              <p className="mt-1 font-mono text-[11px] text-ink/80">
-                Selected: {selectedFile.name} ({formatBytes(selectedFile.size)})
-              </p>
+            {selectedFiles.length > 0 && (
+              <ul className="mt-2 flex flex-col gap-1">
+                {selectedFiles.map((f, i) => (
+                  <li key={`${f.name}-${f.size}-${i}`} className="flex items-center justify-between gap-2 font-mono text-[11px] text-ink/80">
+                    <span className="min-w-0 truncate">
+                      {f.name} ({formatBytes(f.size)})
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Remove ${f.name}`}
+                      onClick={() => setSelectedFiles((prev) => prev.filter((_, j) => j !== i))}
+                    >
+                      <X aria-hidden="true" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
 
           <Button
             className="self-start"
-            disabled={!selectedFile || (isHost && !effectiveRecipientID) || (!isHost && !actorID)}
+            disabled={selectedFiles.length === 0 || (isHost && !effectiveRecipientID) || (!isHost && !actorID)}
             onClick={() => {
-              if (!selectedFile) return
-              void sendFile(isHost ? effectiveRecipientID : 'host', selectedFile)
-              setSelectedFile(null)
+              if (selectedFiles.length === 0) return
+              const target = isHost ? effectiveRecipientID : 'host'
+              const filesToSend = selectedFiles
+              setSelectedFiles([])
+              void (async () => {
+                for (const f of filesToSend) {
+                  await sendFile(target, f)
+                }
+              })()
             }}
           >
-            <Send aria-hidden="true" /> Send request
+            <Send aria-hidden="true" /> Send request{selectedFiles.length > 1 ? ` (${selectedFiles.length})` : ''}
           </Button>
         </div>
 
@@ -336,6 +364,20 @@ export default function TransferPanel({
           </TabsList>
 
           <TabsContent value="active" className="pt-4">
+            {incoming.length > 1 && (
+              <Button
+                className="mb-4"
+                onClick={() => {
+                  void (async () => {
+                    for (const t of incoming) {
+                      await accept(t.id)
+                    }
+                  })()
+                }}
+              >
+                <Check aria-hidden="true" /> Accept all ({incoming.length})
+              </Button>
+            )}
             {activeCount === 0 && (
               <p className="border-[3px] border-ink bg-paper px-4 py-3 font-sans text-sm font-medium">
                 No active transfers. Send a file above to get started.
