@@ -3,7 +3,7 @@ package main
 import (
 	"log"
 
-	"go-template/internal/app"
+	"gobridge/internal/app"
 )
 
 func main() {

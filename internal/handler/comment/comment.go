@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"go-template/internal/model"
+	"gobridge/internal/model"
 )
 
 type CommentService interface {
@@ -95,7 +95,7 @@ func (h *Comment) Delete(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	c.status(http.StatusNoContent)
+	c.Status(http.StatusNoContent)
 }
 
 func parseID(c *gin.Context) (int64, bool) {

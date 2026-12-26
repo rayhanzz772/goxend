@@ -6,9 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"go-template/internal/handler"
-	commenthandler "go-template/internal/handler/comment"
-	notehandler "go-template/internal/handler/note"
+	"gobridge/internal/handler"
+	commenthandler "gobridge/internal/handler/comment"
+	notehandler "gobridge/internal/handler/note"
 )
 
 func New(mode, port string, notes *notehandler.Note, comment *commenthandler.Comment) *http.Server {

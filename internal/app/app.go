@@ -11,12 +11,12 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"go-template/internal/config"
-	commenthandler "go-template/internal/handler/comment"
-	notehandler "go-template/internal/handler/note"
-	"go-template/internal/repository"
-	"go-template/internal/server"
-	"go-template/internal/service"
+	"gobridge/internal/config"
+	commenthandler "gobridge/internal/handler/comment"
+	notehandler "gobridge/internal/handler/note"
+	"gobridge/internal/repository"
+	"gobridge/internal/server"
+	"gobridge/internal/service"
 )
 
 func Run() error {

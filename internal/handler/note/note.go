@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"go-template/internal/model"
+	"gobridge/internal/model"
 )
 
 type NoteService interface {

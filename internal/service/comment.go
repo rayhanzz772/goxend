@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 
-	"go-template/internal/model"
+	"gobridge/internal/model"
 )
 
 type CommentRepository interface {
