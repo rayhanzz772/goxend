@@ -16,7 +16,6 @@ type Config struct {
 	Port       int
 	GinMode    string
 	Window     bool   // open the desktop WebView2 window (Windows release build); GOXEND_WINDOW=0 for headless/browser mode
-	TLS        bool   // serve HTTPS with AES-256-GCM; GOXEND_TLS=0 for plain HTTP debugging
 	HostPIN    string // optional preset host PIN (first-run setup only); GOXEND_HOST_PIN
 
 	StoragePath string
@@ -49,7 +48,6 @@ func Load() (Config, error) {
 		AdvertiseHost: fromEnv("GOXEND_ADVERTISE_HOST", ""),
 		MDNS:          true,
 		Window:        true,
-		TLS:           true,
 		HostPIN:       fromEnv("GOXEND_HOST_PIN", ""),
 	}
 
@@ -71,14 +69,6 @@ func Load() (Config, error) {
 			return Config{}, fmt.Errorf("GOXEND_WINDOW: %w", err)
 		}
 		cfg.Window = b
-	}
-
-	if v := os.Getenv("GOXEND_TLS"); v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return Config{}, fmt.Errorf("GOXEND_TLS: %w", err)
-		}
-		cfg.TLS = b
 	}
 
 	if v := os.Getenv("GOXEND_SESSION_TTL"); v != "" {

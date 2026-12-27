@@ -9,8 +9,8 @@ import (
 
 func TestSelectCandidatesFiltersAndOrders(t *testing.T) {
 	sources := []ifaceSource{
-		{name: "Ethernet 2", flags: net.FlagUp | net.FlagBroadcast, ips: []string{"192.168.56.1"}},
-		{name: "Wi-Fi", flags: net.FlagUp | net.FlagBroadcast, ips: []string{"10.18.109.22"}},
+		{name: "Ethernet 2", desc: "", flags: net.FlagUp | net.FlagBroadcast, ips: []string{"192.168.56.1"}},
+		{name: "Wi-Fi", desc: "Intel Wireless", flags: net.FlagUp | net.FlagBroadcast, ips: []string{"10.18.109.22"}},
 		{name: "Tailscale", flags: net.FlagUp | net.FlagPointToPoint, ips: []string{"100.75.134.125"}},
 		{name: "Wi-Fi 6", flags: net.FlagUp | net.FlagBroadcast, ips: []string{"169.254.1.1", "127.0.0.1", "192.168.43.5"}},
 	}
@@ -69,6 +69,12 @@ func TestHelpers(t *testing.T) {
 	}
 	if !isVirtualName("VMware Network Adapter") || isVirtualName("Wi-Fi") {
 		t.Error("virtual name detection wrong")
+	}
+	got := selectCandidates("", []ifaceSource{
+		{name: "Ethernet 2", desc: "VirtualBox Host-Only Ethernet Adapter", flags: net.FlagUp | net.FlagBroadcast, ips: []string{"192.168.56.1"}},
+	})
+	if len(got) != 0 {
+		t.Errorf("virtual adapter description not filtered: %v", got)
 	}
 	if Primary(nil) != "127.0.0.1" || Primary([]string{"1.2.3.4"}) != "1.2.3.4" {
 		t.Error("Primary wrong")

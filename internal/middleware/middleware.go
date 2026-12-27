@@ -73,6 +73,7 @@ func RequestLogger(logger *slog.Logger) gin.HandlerFunc {
 			"path", c.Request.URL.Path,
 			"status", sw.status,
 			"duration_ms", time.Since(start).Milliseconds(),
+			"remote_addr", c.Request.RemoteAddr,
 		)
 	}
 }

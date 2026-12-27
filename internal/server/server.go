@@ -41,10 +41,11 @@ func New(cfg config.Config, logger *slog.Logger, deps Deps, staticFS fs.FS) *htt
 	api.POST("/host/setup", deps.Host.Setup)
 	api.POST("/host/auth", deps.Host.Auth)
 	api.POST("/host/logout", deps.Host.Logout)
-	// Host-side device management requires a host session (PIN-gated).
+	// Device list is host-only (PIN-gated); delete also allows a device to
+	// disconnect itself, enforced in the handler.
 	api.GET("/devices", deps.HostAuth, deps.Devices.List)
 	api.GET("/devices/me", deps.Auth, deps.Devices.Me)
-	api.DELETE("/devices/:id", deps.HostAuth, deps.Devices.Delete)
+	api.DELETE("/devices/:id", deps.Actor, deps.Devices.Delete)
 	api.GET("/events", deps.Events.Get)
 	api.DELETE("/history", deps.Actor, deps.Transfers.ClearHistory)
 

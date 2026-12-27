@@ -1,0 +1,749 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoXend — Kirim File PC ke HP, Tanpa Kabel, Tanpa Cloud</title>
+  <meta name="description" content="GoXend memindahkan file antara PC Windows dan HP lewat Wi-Fi lokal. Tanpa kabel, tanpa cloud, tanpa internet, tanpa akun. Pairing via QR, transfer terenkripsi TLS, penerima harus menyetujui dulu." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="GoXend — Your files never leave your network" />
+  <meta property="og:description" content="File PC ↔ HP lewat Wi-Fi lokal. Tanpa kabel. Tanpa cloud. Tanpa internet. Tanpa akun." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --paper: #e5e5e5;
+      --surface: #ffffff;
+      --primary: #ff5c00;
+      --accent: #1d4ed8;
+      --ink: #000000;
+      --border: 3px solid var(--ink);
+      --shadow: 6px 6px 0 0 var(--ink);
+      --shadow-sm: 3px 3px 0 0 var(--ink);
+      --hazard: repeating-linear-gradient(45deg, var(--ink) 0 8px, var(--primary) 8px 16px);
+      --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+      --font-display: "Archivo Black", "Space Grotesk", ui-sans-serif, sans-serif;
+      --font-mono: "Space Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 1.0625rem;
+      line-height: 1.6;
+      overflow-x: clip;
+    }
+    ::selection { background: var(--primary); color: var(--ink); }
+    :where(a, summary):focus-visible {
+      outline: 3px solid var(--ink);
+      outline-offset: 3px;
+    }
+    .visually-hidden {
+      position: absolute !important;
+      width: 1px; height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .skip-link {
+      position: absolute;
+      left: 1rem; top: -4rem;
+      z-index: 10;
+      background: var(--surface);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      color: var(--ink);
+      font-weight: 700;
+      padding: .6rem 1rem;
+      text-decoration: none;
+      transition: top .15s ease;
+    }
+    .skip-link:focus-visible { top: 1rem; }
+    .wrap { width: min(1120px, 100% - 2rem); margin-inline: auto; }
+
+    h1, h2, h3 { font-family: var(--font-display); letter-spacing: -.03em; line-height: 1.05; text-transform: uppercase; text-wrap: balance; }
+    h1 { font-size: clamp(2.4rem, 6vw, 4.2rem); line-height: .95; }
+    h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); margin-bottom: 1rem; }
+    h3 { font-size: 1.05rem; margin-bottom: .5rem; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: .8rem; font-weight: 700;
+      letter-spacing: .12em; text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent);
+      color: var(--surface);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      font-family: var(--font-mono);
+      font-size: .78rem; font-weight: 700;
+      padding: .25rem .6rem;
+      text-transform: uppercase;
+    }
+    .badge--orange { background: var(--primary); color: var(--ink); }
+    section { padding-block: clamp(2.5rem, 8vw, 5rem); }
+    .lead { font-size: 1.2rem; max-width: 36rem; margin-top: 1.25rem; }
+
+    /* marquee */
+    .marquee {
+      background: var(--primary);
+      border-bottom: var(--border);
+      overflow: hidden;
+      padding: .45rem 0;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: .85rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .marquee-track { display: flex; width: max-content; animation: marquee 28s linear infinite; }
+    .marquee:hover .marquee-track, .marquee:focus-within .marquee-track { animation-play-state: paused; }
+    .marquee span { padding-inline: 1.5rem; white-space: nowrap; }
+    @keyframes marquee { to { transform: translateX(-50%); } }
+
+    /* header */
+    header.site {
+      position: sticky; top: 0; z-index: 5;
+      background: var(--paper);
+      border-bottom: var(--border);
+    }
+    .site-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .8rem; }
+    .brand { display: flex; align-items: center; gap: .7rem; color: var(--ink); text-decoration: none; font-family: var(--font-display); font-size: 1.25rem; text-transform: uppercase; }
+    .brand .mark {
+      display: grid; place-items: center;
+      width: 2.4rem; height: 2.4rem;
+      border: var(--border); box-shadow: var(--shadow-sm);
+      background: repeating-linear-gradient(45deg, var(--ink) 0 8px, var(--primary) 8px 16px);
+      color: var(--surface);
+      font-size: .95rem;
+      text-shadow: 1.5px 1.5px 0 var(--ink), -1.5px 1.5px 0 var(--ink), 1.5px -1.5px 0 var(--ink), -1.5px -1.5px 0 var(--ink);
+    }
+    nav.primary ul { display: flex; flex-wrap: wrap; gap: 1.25rem; list-style: none; padding: 0; }
+    nav.primary a { color: var(--ink); font-weight: 700; text-decoration: none; }
+    nav.primary a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+
+    /* Mobile header: brand + Download on row 1, nav full-width on row 2. */
+    @media (max-width: 40rem) {
+      .site-row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: .6rem 1rem;
+        padding-block: .6rem;
+      }
+      .brand { font-size: 1.1rem; gap: .55rem; }
+      .brand .mark { width: 2rem; height: 2rem; font-size: .8rem; }
+      .site-row > .btn { grid-column: 2; grid-row: 1; justify-self: end; }
+      nav.primary { grid-column: 1 / -1; grid-row: 2; }
+      nav.primary ul { gap: .35rem 1.1rem; }
+      nav.primary a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.25rem;
+        font-size: .95rem;
+      }
+    }
+
+    .btn {
+      display: inline-block;
+      border: var(--border);
+      box-shadow: var(--shadow);
+      background: var(--primary);
+      color: var(--ink);
+      font-weight: 700;
+      text-decoration: none;
+      padding: .8rem 1.4rem;
+      min-height: 44px;
+    }
+    .btn:hover { transform: translate(2px, 2px); box-shadow: 4px 4px 0 0 var(--ink); }
+    .btn:active { transform: translate(6px, 6px); box-shadow: 0 0 0 0 var(--ink); }
+    .btn--ghost { background: var(--surface); }
+    .btn--sm { box-shadow: var(--shadow-sm); padding: .5rem 1rem; }
+    .btn--sm:hover { box-shadow: 1px 1px 0 0 var(--ink); }
+    .btn--sm:active { transform: translate(3px, 3px); }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 2rem; }
+    .badges { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.5rem; }
+
+    /* hero */
+    .hero-grid { display: grid; gap: 3rem; align-items: center; }
+    @media (min-width: 56rem) { .hero-grid { grid-template-columns: 1.1fr .9fr; } }
+    .mock { border: var(--border); box-shadow: var(--shadow); background: var(--surface); padding: 1.25rem; }
+    .mock figcaption { font-family: var(--font-mono); font-size: .8rem; margin-top: 1rem; }
+    .mock-row { display: flex; align-items: stretch; gap: 1rem; }
+    .device-card { flex: 1; border: var(--border); padding: 1rem; min-width: 0; }
+    .device-card .label { font-family: var(--font-mono); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    .device-card .name { font-family: var(--font-display); text-transform: uppercase; margin-block: .3rem; overflow-wrap: anywhere; }
+    .transfer-card { border: var(--border); padding: 1rem; margin-top: 1rem; }
+    .transfer-card .file { font-family: var(--font-mono); font-weight: 700; overflow-wrap: anywhere; }
+    .transfer-bar {
+      height: 1.75rem; margin-top: .6rem;
+      border: var(--border); background: var(--paper);
+      overflow: hidden;
+    }
+    .transfer-bar-fill {
+      width: 68%; height: 100%;
+      background: var(--hazard);
+      animation: hazard-crawl .8s linear infinite;
+    }
+    /* 16px stripe period projected on x at 45deg (16 / cos45deg) = seamless loop. */
+    @keyframes hazard-crawl { to { background-position-x: -22.63px; } }
+    .transfer-foot { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: .8rem; margin-top: .5rem; }
+
+    /* cards */
+    .grid { display: grid; gap: 1.25rem; list-style: none; padding: 0; }
+    @media (min-width: 44rem) { .grid--3 { grid-template-columns: repeat(3, 1fr); } .grid--2 { grid-template-columns: repeat(2, 1fr); } }
+    .card { background: var(--surface); border: var(--border); box-shadow: var(--shadow-sm); padding: 1.4rem; }
+    .card .num {
+      display: inline-grid; place-items: center;
+      width: 2rem; height: 2rem; margin-bottom: .8rem;
+      background: var(--ink); color: var(--primary);
+      font-family: var(--font-display); font-size: .9rem;
+    }
+    ol.steps { list-style: none; padding: 0; counter-reset: step; }
+    ol.steps li { display: grid; grid-template-columns: 3rem 1fr; gap: 1rem; padding-block: 1.1rem; border-bottom: var(--border); }
+    ol.steps li:last-child { border-bottom: none; }
+    ol.steps .num {
+      counter-increment: step;
+      display: grid; place-items: center;
+      width: 2.6rem; height: 2.6rem;
+      background: var(--primary); border: var(--border); box-shadow: var(--shadow-sm);
+      font-family: var(--font-display);
+    }
+    ol.steps .num::before { content: counter(step); }
+    .step-shots { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; align-items: flex-start; }
+    .step-shots figure { flex: 1 1 300px; max-width: 420px; border: var(--border); box-shadow: var(--shadow-sm); background: var(--surface); padding: .6rem; }
+    .step-shots figure.shot--phone { flex-basis: 180px; max-width: 220px; }
+    .step-shots img { display: block; width: 100%; height: auto; }
+    .step-shots figcaption { font-family: var(--font-mono); font-size: .78rem; font-weight: 700; margin-top: .6rem; }
+
+    .callout { border: var(--border); box-shadow: var(--shadow); background: var(--surface); padding: 1.4rem; }
+    .callout--warn { background: var(--primary); }
+    .callout p + p { margin-top: .8rem; }
+    dl.specs { display: grid; gap: 1rem; }
+    @media (min-width: 44rem) { dl.specs { grid-template-columns: repeat(2, 1fr); } }
+    dl.specs div { background: var(--surface); border: var(--border); padding: 1rem 1.25rem; }
+    dl.specs dt { font-family: var(--font-mono); font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+    dl.specs dd { margin-top: .3rem; font-weight: 700; }
+
+    .scan-frame {
+      border: var(--border); box-shadow: var(--shadow);
+      background: var(--ink);
+      aspect-ratio: 4 / 3; max-height: 26rem; width: 100%;
+      display: grid; place-items: center;
+      color: var(--paper); text-align: center; padding: 1rem;
+      font-family: var(--font-mono); font-size: .9rem;
+    }
+    .scan-frame video { width: 100%; height: 100%; object-fit: cover; }
+    .scan-status { font-family: var(--font-mono); font-size: .9rem; min-height: 1.5em; margin-top: 1rem; }
+    .scan-confirm { margin-top: 1.25rem; }
+    .scan-confirm .fp { font-family: var(--font-mono); overflow-wrap: anywhere; font-size: .85rem; }
+    .field-label { display: block; font-weight: 700; margin-bottom: .4rem; }
+    .field-input {
+      width: 100%; min-height: 44px;
+      border: var(--border); background: var(--surface);
+      font-family: var(--font-mono); font-size: .95rem;
+      padding: .6rem .8rem; color: var(--ink);
+    }
+    .field-input:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+    details.faq { background: var(--surface); border: var(--border); margin-bottom: 1rem; }
+    details.faq summary { cursor: pointer; font-weight: 700; padding: 1rem 1.25rem; }
+    details.faq p { padding: 0 1.25rem 1.25rem; }
+
+    .download-box { background: var(--ink); color: var(--paper); border: var(--border); box-shadow: var(--shadow); padding: clamp(1.5rem, 5vw, 3rem); }
+    .download-box h2 { color: var(--surface); }
+    .download-box .btn { box-shadow: 6px 6px 0 0 var(--primary); }
+    .download-box code { font-family: var(--font-mono); overflow-wrap: anywhere; }
+    .fineprint { font-size: .9rem; margin-top: 1.25rem; max-width: 42rem; }
+
+    footer.site { border-top: var(--border); padding-block: 2rem; }
+    .footer-row { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; }
+    footer.site a { color: var(--ink); font-weight: 700; }
+    .tagline { font-family: var(--font-mono); font-size: .85rem; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .marquee-track { animation: none; }
+      .transfer-bar-fill { animation: none; }
+      .btn:hover, .btn:active { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#konten">Lewati ke konten utama</a>
+
+  <header class="site">
+    <div class="wrap site-row">
+      <a class="brand" href="#atas" aria-label="GoXend, ke atas">
+        <span class="mark" aria-hidden="true">GX</span>
+        GoXend
+      </a>
+      <nav class="primary" aria-label="Utama">
+        <ul>
+          <li><a href="#cara-kerja">Cara Kerja</a></li>
+          <li><a href="#fitur">Fitur</a></li>
+          <li><a href="#keamanan">Keamanan</a></li>
+          <li><a href="#scan">Scan QR</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+      </nav>
+      <a class="btn btn--sm" href="#download">Download</a>
+    </div>
+  </header>
+
+  <main id="konten" tabindex="-1">
+    <span id="atas"></span>
+
+    <section aria-labelledby="judul">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">Pre-release v0.1.0 — Windows</p>
+          <h1 id="judul">Kirim file PC ke HP. Tanpa kabel. Tanpa cloud.</h1>
+          <p class="lead">
+            GoXend mindahin file antara PC Windows dan HP mu lewat Wi-Fi lokal.
+            HP cukup mindai QR, file pindah langsung antar perangkat, dan tidak ada data yang keluar dari jaringan.
+          </p>
+          <div class="cta-row">
+            <a class="btn" href="#download">Download untuk Windows</a>
+            <a class="btn btn--ghost" href="#cara-kerja">Lihat cara kerja</a>
+          </div>
+          <ul class="badges" aria-label="Sorotan utama" style="list-style:none;padding:0;">
+            <li class="badge badge--orange">Tanpa internet</li>
+            <li class="badge">Tanpa akun</li>
+            <li class="badge">Tanpa install di HP</li>
+            <li class="badge">TLS terenkripsi</li>
+          </ul>
+        </div>
+
+        <figure class="mock">
+          <div class="mock-row">
+            <div class="device-card">
+              <p class="label">PC · Host</p>
+              <p class="name">PC Kamu</p>
+              <p style="margin-top:.6rem;">Host bakal nampilin QR pairing. Koneksi ke host terenkripsi TLS; QR berisi token sekali pakai + fingerprint sertifikat.</p>
+              <p class="label" style="margin-top:.8rem;">Wi-Fi · Rumah</p>
+              <p class="label">Status · Siap Pairing</p>
+            </div>
+            <div class="device-card">
+              <p class="label">HP · Browser</p>
+              <p class="name">HP Kamu</p>
+              <p>Permintaan transfer masuk. HP harus menekan <strong>Accept</strong> sebelum file bergerak.</p>
+              <p class="label" style="margin-top:.8rem;">PIN host aktif</p>
+            </div>
+          </div>
+          <div class="transfer-card">
+            <p class="file">video-proyek.mp4</p>
+            <div class="transfer-bar" role="progressbar" aria-label="Progress transfer 68 persen" aria-valuenow="68" aria-valuemin="0" aria-valuemax="100"><div class="transfer-bar-fill"></div></div>
+            <p class="transfer-foot"><span>PC → HP</span><span>68%</span></p>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <section aria-labelledby="masalah">
+      <div class="wrap">
+        <h2 id="masalah">Cara lama selalu ada kompromi.</h2>
+        <ul class="grid grid--3">
+          <li class="card">
+            <h3>Kabel USB</h3>
+            <p>Colok-cabut, cari kabel yang tepat, dan hanya bisa dari satu perangkat ke satu perangkat.</p>
+          </li>
+          <li class="card">
+            <h3>Aplikasi chat</h3>
+            <p>File dikompresi, dibatasi ukurannya, atau sekadar tidak cocok untuk file kerja berukuran besar.</p>
+          </li>
+          <li class="card">
+            <h3>Cloud</h3>
+            <p>File kamu diunggah ke server orang lain. Perlu internet, perlu akun, dan perlu kuota.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="cara-kerja" aria-labelledby="cara-kerja-judul">
+      <div class="wrap">
+        <h2 id="cara-kerja-judul">Empat langkah, selesai.</h2>
+        <ol class="steps">
+          <li>
+            <span class="num" aria-hidden="true"></span>
+            <div>
+              <h3>Install di PC Windows</h3>
+              <p>Jalankan GoXend, lalu buat PIN host 4–8 digit untuk melindungi dashboard dan transfer.</p>
+              <a class="btn btn--sm" style="margin-top:1rem" href="https://github.com/rayhanzz772/goxend/releases">Download GoXend 0.1.0</a>
+            </div>
+          </li>
+          <li>
+            <span class="num" aria-hidden="true"></span>
+            <div>
+              <h3>Scan QR pakai kamera HP</h3>
+              <p>Hubungkan HP dan PC ke Wi-Fi atau hotspot yang sama. Token pairing berlaku sekali pakai dan kedaluwarsa dalam 3 menit.</p>
+              <div class="step-shots">
+                <figure>
+                  <img src="goxend-tutorial/qr-host.webp" width="1384" height="925" loading="lazy" alt="Dashboard GoXend di PC menampilkan QR pairing, sisa waktu kedaluwarsa, dan daftar perangkat yang sudah ter-pairing" />
+                  <figcaption>1. QR pairing muncul di dashboard PC.</figcaption>
+                </figure>
+                <figure class="shot--phone">
+                  <img src="goxend-tutorial/scan-qr.webp" width="357" height="725" loading="lazy" alt="Kamera HP diarahkan ke QR pairing GoXend untuk memulai pemindaian" />
+                  <figcaption>2. Arahkan kamera HP ke QR.</figcaption>
+                </figure>
+                <figure class="shot--phone">
+                  <img src="goxend-tutorial/pair-device.webp" width="782" height="1594" loading="lazy" alt="Halaman Pair this device di HP menampilkan fingerprint sertifikat host dan tombol Pair device" />
+                  <figcaption>3. Cek fingerprint sertifikat. </figcaption>
+                </figure>
+              </div>
+            </div>
+          </li>
+          <li>
+            <span class="num" aria-hidden="true"></span>
+            <div>
+              <h3>Kirim permintaan file</h3>
+              <p>Pilih file dan tujuan. PC dan HP bisa saling mengirim, termasuk banyak file sekaligus.</p>
+              <div class="step-shots">
+                <figure>
+                  <img src="goxend-tutorial/send-file.webp" width="877" height="506" loading="lazy" alt="Form Send a file di PC dengan penerima terpilih, file E-Book.pdf sudah dipilih, dan tombol Send request" />
+                  <figcaption>Pilih file, lalu kirim permintaan ke penerima.</figcaption>
+                </figure>
+              </div>
+            </div>
+          </li>
+          <li>
+            <span class="num" aria-hidden="true"></span>
+            <div>
+              <h3>Penerima menyetujui</h3>
+              <p>Tidak ada transfer sebelum penerima menekan Accept. Progress terlihat langsung dan bisa dibatalkan.</p>
+              <div class="step-shots">
+                <figure class="shot--phone">
+                  <img src="goxend-tutorial/accepting.webp" width="782" height="1594" loading="lazy" alt="Permintaan transfer masuk di HP dengan status Waiting for recipient dan tombol Accept, Reject, Cancel" />
+                  <figcaption>Penerima menekan Accept (atau Reject).</figcaption>
+                </figure>
+                <figure>
+                  <img src="goxend-tutorial/upload-file.webp" width="868" height="388" loading="lazy" alt="Status transfer Accepted, ready to upload dengan tombol Upload file dan Cancel" />
+                  <figcaption>Setelah disetujui, pengirim menekan Upload file.</figcaption>
+                </figure>
+                <figure class="shot--phone">
+                  <img src="goxend-tutorial/download-file.webp" width="782" height="1594" loading="lazy" alt="Tab History di HP menampilkan transfer Completed dengan tombol Download" />
+                  <figcaption>File selesai dan bisa diunduh penerima dari History.</figcaption>
+                </figure>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="fitur" aria-labelledby="fitur-judul">
+      <div class="wrap">
+        <h2 id="fitur-judul">Dibangun untuk file sehari-hari.</h2>
+        <ul class="grid grid--3">
+          <li class="card"><h3>Transfer dua arah</h3><p>PC ke HP dan HP ke PC, selalu lewat host GoXend dan selalu dengan persetujuan penerima.</p></li>
+          <li class="card"><h3>Sampai 2 GiB per file</h3><p>Kirim video, arsip, dan file kerja besar tanpa batas chat app. Maksimal 3 transfer berjalan bersamaan.</p></li>
+          <li class="card"><h3>Real-time</h3><p>Status perangkat online/offline dan progress transfer diperbarui lewat WebSocket.</p></li>
+          <li class="card"><h3>Perangkat bisa dicabut aksesnya</h3><p>Cabut pairing HP kapan saja; aksesnya langsung terputus dan sesinya tidak berlaku lagi.</p></li>
+          <li class="card"><h3>Riwayat persisten</h3><p>Perangkat terpasang dan riwayat transfer tetap ada setelah restart, termasuk unduh ulang file yang diterima.</p></li>
+          <li class="card"><h3>Otomatis mengikuti jaringan</h3><p>QR diperbarui saat IP PC berubah, ditambah pengumuman mDNS untuk klien yang mendukungnya.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="keamanan" aria-labelledby="keamanan-judul">
+      <div class="wrap">
+        <h2 id="keamanan-judul">Privat secara desain, jujur soal batasnya.</h2>
+        <div class="grid grid--2">
+          <div class="callout">
+            <h3>Perlindungan saat transfer</h3>
+            <ul>
+              <li>HTTPS saja dengan TLS AES-256-GCM dan ECDHE; tidak ada mode plaintext.</li>
+              <li>Sertifikat self-signed di-pin lewat SHA-256 fingerprint yang tertanam di QR pairing.</li>
+              <li>Token pairing 256-bit acak, disimpan hanya sebagai hash SHA-256, sekali pakai, kedaluwarsa 3 menit.</li>
+              <li>PIN host disimpan sebagai hash scrypt dan percobaan salah dibatasi 5 kali per menit.</li>
+              <li>Sesi memakai cookie HttpOnly dan Secure; token sesi perangkat juga di-hash saat disimpan.</li>
+            </ul>
+          </div>
+          <div class="callout callout--warn">
+            <h3>Batas yang perlu kamu tahu</h3>
+            <p>
+              File yang diterima tersimpan sebagai file biasa di disk PC — <strong>tidak terenkripsi saat diam</strong>.
+              Lindungi PC itu sendiri jika filenya sensitif.
+            </p>
+            <p>Upload juga belum bisa dilanjutkan (resume). Transfer yang terputus harus diulang dari awal.</p>
+          </div>
+        </div>
+
+        <h3 style="margin-top:2.5rem;">Spesifikasi &amp; batasan</h3>
+        <dl class="specs">
+          <div><dt>Sistem</dt><dd>Windows 10/11 64-bit</dd></div>
+          <div><dt>HP</dt><dd>Browser modern + kamera (Android/iOS)</dd></div>
+          <div><dt>Jaringan</dt><dd>Wi-Fi/hotspot yang sama, tanpa internet</dd></div>
+          <div><dt>Ukuran file</dt><dd>Maksimal 2 GiB per file</dd></div>
+          <div><dt>Transfer bersamaan</dt><dd>Maksimal 3</dd></div>
+          <div><dt>Port</dt><dd>8787 (aturan firewall dibuat installer)</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="scan" aria-labelledby="scan-judul">
+      <div class="wrap">
+        <p class="eyebrow">Satu kesatuan dengan aplikasi</p>
+        <h2 id="scan-judul">Punya kode pairing? Scan di sini.</h2>
+        <p class="lead">
+          Buka GoXend, lalu arahkan kamera HP ke QR pairing yang ditampilkan aplikasi.
+          Lanjutkan pairing di halaman resmi GoXend. HP dan PC harus di Wi-Fi/hotspot yang sama.
+        </p>
+
+        <div class="grid grid--2" style="margin-top:2rem; align-items:start;">
+          <div>
+            <div class="scan-frame" id="scan-frame">
+              <p id="scan-idle">Kamera belum aktif.<br />Tekan “Mulai Scan” untuk membuka kamera.</p>
+              <video id="scan-video" playsinline muted hidden aria-label="Kamera pemindai QR"></video>
+            </div>
+            <p class="scan-status" id="scan-status" role="status" aria-live="polite"></p>
+            <div class="cta-row" style="margin-top:.75rem;">
+              <button type="button" class="btn" id="scan-start">Mulai Scan</button>
+              <button type="button" class="btn btn--ghost" id="scan-stop" hidden>Berhenti</button>
+            </div>
+            <canvas id="scan-canvas" hidden aria-hidden="true"></canvas>
+          </div>
+
+          <div>
+            <div class="callout scan-confirm" id="scan-confirm" hidden>
+              <h3>QR pairing terdeteksi</h3>
+              <p>Host: <strong id="scan-host"></strong></p>
+              <p class="fp" id="scan-fp"></p>
+              <p style="margin-top:.75rem;">Pastikan alamat ini PC rumahmu di jaringan yang sama, lalu lanjutkan pairing.</p>
+              <div class="cta-row">
+                <a class="btn" id="scan-open" href="#" rel="noopener">Buka Halaman Pairing</a>
+                <button type="button" class="btn btn--ghost" id="scan-again">Scan Ulang</button>
+              </div>
+            </div>
+
+            <div class="callout" id="scan-manual-box">
+              <h3>Tanpa kamera? Tempel link pairing</h3>
+              <form id="scan-manual">
+                <label class="field-label" for="scan-url">Link pairing GoXend (https://…/pair?token=…)</label>
+                <input class="field-input" id="scan-url" name="pairing-url" type="text" inputmode="url" autocomplete="off" placeholder="https://192.168.1.10:8787/pair?token=…" />
+                <div class="cta-row">
+                  <button type="submit" class="btn btn--ghost">Periksa Link</button>
+                </div>
+              </form>
+              <p style="margin-top:1rem; font-size:.9rem;">
+                Kamera butuh konteks aman: halaman ini harus dibuka lewat HTTPS (atau localhost).
+                Link pairing hanya berlaku sekali dan kedaluwarsa dalam 3 menit.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-judul">
+      <div class="wrap">
+        <h2 id="faq-judul">Sering ditanyakan</h2>
+        <details class="faq">
+          <summary>Apakah HP perlu install aplikasi?</summary>
+          <p>Tidak. HP memakai browser dan aplikasi kamera bawaan untuk membuka halaman pairing GoXend.</p>
+        </details>
+        <details class="faq">
+          <summary>Apakah perlu internet?</summary>
+          <p>Tidak. PC dan HP cukup berada di jaringan lokal atau hotspot yang sama. GoXend tidak memakai cloud dan tidak memerlukan akun.</p>
+        </details>
+        <details class="faq">
+          <summary>Kenapa installer masih menampilkan peringatan SmartScreen?</summary>
+          <p>Pre-release v0.1.0 belum ditandatangani (code signing). Pilih <strong>More info → Run anyway</strong> saat pertama kali menjalankan installer.</p>
+        </details>
+        <details class="faq">
+          <summary>Apakah transfer bisa dilanjutkan jika terputus?</summary>
+          <p>Belum. Upload yang terputus dianggap gagal dan harus diulang dari awal. Fitur resume ada di roadmap.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="download" aria-labelledby="download-judul">
+      <div class="wrap">
+        <div class="download-box">
+          <p class="eyebrow">GoXend v0.1.0 · Pre-release</p>
+          <h2 id="download-judul">Coba di jaringan rumahmu.</h2>
+          <p style="max-width:40rem;">Satu installer Windows berisi aplikasi desktop, aturan firewall, shortcut Start Menu, dan uninstaller. Data GoXend tetap disimpan saat aplikasi dihapus.</p>
+          <div class="cta-row">
+            <!-- TODO: arahkan ke URL release resmi setelah repo publik final. -->
+            <a class="btn" href="https://github.com/rayhanzz772/goxend/releases">Download GoXend 0.1.0</a>
+            <a class="btn btn--ghost" href="https://github.com/rayhanzz772/goxend">Lihat source code</a>
+          </div>
+          <p class="fineprint">
+            File: <code>GoXend-0.1.0-win-amd64-setup.exe</code> ·
+            verifikasi checksum lewat <code>SHA256SUMS.txt</code> ·
+            installer unsigned, SmartScreen akan menampilkan <em>More info → Run anyway</em>.
+            Butuh WebView2 (sudah terpasang di Windows 10/11).
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site">
+    <div class="wrap footer-row">
+      <a class="brand" href="#atas" aria-label="GoXend, ke atas">
+        <span class="mark" aria-hidden="true">GX</span>
+        GoXend
+      </a>
+      <p class="tagline">Your files never leave your network.</p>
+      <p>© 2026 GoXend · <a href="https://github.com/rayhanzz772/goxend/issues">Laporkan bug</a></p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script>
+    (function () {
+      var video = document.getElementById('scan-video');
+      var canvas = document.getElementById('scan-canvas');
+      var ctx = canvas.getContext('2d', { willReadFrequently: true });
+      var idle = document.getElementById('scan-idle');
+      var startBtn = document.getElementById('scan-start');
+      var stopBtn = document.getElementById('scan-stop');
+      var status = document.getElementById('scan-status');
+      var confirmBox = document.getElementById('scan-confirm');
+      var hostEl = document.getElementById('scan-host');
+      var fpEl = document.getElementById('scan-fp');
+      var openBtn = document.getElementById('scan-open');
+      var againBtn = document.getElementById('scan-again');
+      var manualForm = document.getElementById('scan-manual');
+      var manualInput = document.getElementById('scan-url');
+
+      var stream = null;
+      var raf = 0;
+      var pendingUrl = null;
+
+      function setStatus(msg) { status.textContent = msg; }
+
+      // Accept only real GoXend pairing links: https, /pair path, token present.
+      function parsePairing(text) {
+        var u;
+        try { u = new URL(text.trim()); } catch (e) { return null; }
+        if (u.protocol !== 'https:') return null;
+        if (!/\/pair\/?$/.test(u.pathname)) return null;
+        if (!u.searchParams.get('token')) return null;
+        return u;
+      }
+
+      function showConfirm(u) {
+        pendingUrl = u;
+        hostEl.textContent = u.origin;
+        var fp = u.searchParams.get('fp');
+        fpEl.textContent = fp ? 'Fingerprint sertifikat host: ' + fp : 'QR ini tidak membawa fingerprint sertifikat.';
+        openBtn.href = u.href;
+        confirmBox.hidden = false;
+        document.getElementById('scan-manual-box').hidden = true;
+        confirmBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+
+      function resetScannerUI() {
+        confirmBox.hidden = true;
+        document.getElementById('scan-manual-box').hidden = false;
+        pendingUrl = null;
+      }
+
+      function stopCamera() {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+        video.pause();
+        video.hidden = true;
+        idle.hidden = false;
+        startBtn.hidden = false;
+        stopBtn.hidden = true;
+      }
+
+      function tick() {
+        if (!stream) return;
+        if (video.readyState === HTMLMediaElement.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          var code = window.jsQR ? jsQR(img.data, img.width, img.height) : null;
+          if (code && code.data) {
+            var u = parsePairing(code.data);
+            stopCamera();
+            if (u) {
+              setStatus('QR pairing GoXend terdeteksi.');
+              showConfirm(u);
+            } else {
+              setStatus('QR terbaca, tapi itu bukan link pairing GoXend. Arahkan kamera ke QR pairing yang ditampilkan aplikasi.');
+              startBtn.hidden = false;
+            }
+            return;
+          }
+        }
+        raf = requestAnimationFrame(tick);
+      }
+
+      startBtn.addEventListener('click', function () {
+        resetScannerUI();
+        if (!window.isSecureContext) {
+          setStatus('Kamera diblokir: halaman harus dibuka lewat HTTPS atau localhost. Pakai tempel link manual sebagai gantinya.');
+          return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setStatus('Browser ini tidak mendukung akses kamera. Pakai tempel link manual sebagai gantinya.');
+          return;
+        }
+        if (!window.jsQR) {
+          setStatus('Library pemindai QR gagal dimuat (perlu internet). Pakai tempel link manual sebagai gantinya.');
+          return;
+        }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+          .then(function (s) {
+            stream = s;
+            video.srcObject = s;
+            video.hidden = false;
+            idle.hidden = true;
+            startBtn.hidden = true;
+            stopBtn.hidden = false;
+            setStatus('Kamera aktif. Arahkan ke QR pairing yang ditampilkan aplikasi…');
+            return video.play();
+          })
+          .then(function () { raf = requestAnimationFrame(tick); })
+          .catch(function (err) {
+            stopCamera();
+            if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+              setStatus('Izin kamera ditolak. Izinkan akses kamera untuk halaman ini, atau pakai tempel link manual.');
+            } else if (err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError')) {
+              setStatus('Kamera tidak ditemukan di perangkat ini. Pakai tempel link manual sebagai gantinya.');
+            } else {
+              setStatus('Kamera gagal dibuka. Pakai tempel link manual sebagai gantinya.');
+            }
+          });
+      });
+
+      stopBtn.addEventListener('click', function () {
+        stopCamera();
+        setStatus('Scan dihentikan.');
+      });
+
+      againBtn.addEventListener('click', function () {
+        resetScannerUI();
+        startBtn.hidden = false;
+        setStatus('Siap scan lagi. Tekan “Mulai Scan”.');
+        startBtn.focus();
+      });
+
+      manualForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var u = parsePairing(manualInput.value);
+        if (!u) {
+          setStatus('Link tidak valid. Harus berupa https://…/pair?token=… dari QR GoXend.');
+          return;
+        }
+        showConfirm(u);
+      });
+
+      window.addEventListener('pagehide', stopCamera);
+    })();
+  </script>
+</body>
+</html>

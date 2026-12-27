@@ -49,8 +49,13 @@ func (h *Device) Me(c *gin.Context) {
 }
 
 // Delete revokes a device: sessions die, live WS connections close immediately.
+// The host may revoke any device; a paired device may only disconnect itself.
 func (h *Device) Delete(c *gin.Context) {
 	id := c.Param("id")
+	if d, ok := c.Get("device"); ok && d.(*domain.Device).ID != id {
+		Fail(c, http.StatusForbidden, "FORBIDDEN", "Devices can only disconnect themselves")
+		return
+	}
 	if err := h.svc.Revoke(c.Request.Context(), id); err != nil {
 		if errors.Is(err, domain.ErrDeviceNotFound) {
 			Fail(c, http.StatusNotFound, "DEVICE_NOT_FOUND", "Device not found")

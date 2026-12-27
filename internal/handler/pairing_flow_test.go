@@ -29,11 +29,12 @@ type envelope struct {
 	} `json:"error"`
 }
 
-func setupRouter() (*gin.Engine, *websocket.Hub) {
+func setupRouter() (*gin.Engine, *websocket.Hub, *service.HostAuth) {
 	gin.SetMode(gin.TestMode)
 	repo := repository.New()
 	pairingSvc := service.NewPairing(repo, time.Hour)
 	deviceSvc := service.NewDevice(repo)
+	hostAuth := service.NewHostAuth(repo, time.Hour)
 	hub := websocket.NewHub(slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	r := gin.New()
@@ -41,8 +42,8 @@ func setupRouter() (*gin.Engine, *websocket.Hub) {
 	r.POST("/api/v1/pairing", handler.NewPairing(pairingSvc, provider).Create)
 	r.POST("/api/v1/pairing/join", handler.NewPairing(pairingSvc, provider).Join)
 	r.GET("/api/v1/devices/me", middleware.AuthRequired(deviceSvc), handler.NewDevice(deviceSvc, hub).Me)
-	r.DELETE("/api/v1/devices/:id", handler.NewDevice(deviceSvc, hub).Delete)
-	return r, hub
+	r.DELETE("/api/v1/devices/:id", middleware.Actor(deviceSvc, hostAuth), handler.NewDevice(deviceSvc, hub).Delete)
+	return r, hub, hostAuth
 }
 
 func doJSON(t *testing.T, r *gin.Engine, method, path, cookie, body string) (*httptest.ResponseRecorder, envelope) {
@@ -62,7 +63,7 @@ func doJSON(t *testing.T, r *gin.Engine, method, path, cookie, body string) (*ht
 }
 
 func TestPairingFlowAndRevocation(t *testing.T) {
-	r, _ := setupRouter()
+	r, _, hostAuth := setupRouter()
 
 	// Invalid token rejected.
 	w, env := doJSON(t, r, "POST", "/api/v1/pairing/join", "", `{"token":"nope"}`)
@@ -133,13 +134,74 @@ func TestPairingFlowAndRevocation(t *testing.T) {
 		t.Fatalf("me: %d %s", w.Code, w.Body)
 	}
 
-	// Host revokes -> /me 401 immediately.
+	// Unauthenticated delete -> 401.
 	w, _ = doJSON(t, r, "DELETE", "/api/v1/devices/"+device.ID, "", "")
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("delete unauthenticated: %d, want 401", w.Code)
+	}
+
+	// Second device joins.
+	w, env = doJSON(t, r, "POST", "/api/v1/pairing", "", "")
+	if w.Code != http.StatusCreated {
+		t.Fatalf("create pairing 2: %d %s", w.Code, w.Body)
+	}
+	if err := json.Unmarshal(env.Data, &pairing); err != nil {
+		t.Fatal(err)
+	}
+	token2 := func() string {
+		u2, err := url.Parse(pairing.PairingURL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u2.Query().Get("token")
+	}()
+	w, env = doJSON(t, r, "POST", "/api/v1/pairing/join", "", `{"token":"`+token2+`","name":"Laptop","platform":"windows"}`)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("join 2: %d %s", w.Code, w.Body)
+	}
+	var device2 struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(env.Data, &device2); err != nil {
+		t.Fatal(err)
+	}
+	var cookie2 string
+	for _, c := range w.Result().Cookies() {
+		if c.Name == handler.SessionCookie {
+			cookie2 = c.Value
+		}
+	}
+
+	// A device cannot disconnect another device.
+	w, env = doJSON(t, r, "DELETE", "/api/v1/devices/"+device2.ID, sessionCookie, "")
+	if w.Code != http.StatusForbidden || env.Error == nil || env.Error.Code != "FORBIDDEN" {
+		t.Fatalf("delete other: %d %+v, want 403 FORBIDDEN", w.Code, env)
+	}
+
+	// Device disconnects itself -> /me 401 immediately.
+	w, _ = doJSON(t, r, "DELETE", "/api/v1/devices/"+device.ID, sessionCookie, "")
 	if w.Code != http.StatusOK {
-		t.Fatalf("revoke: %d", w.Code)
+		t.Fatalf("self disconnect: %d %s", w.Code, w.Body)
 	}
 	w, _ = doJSON(t, r, "GET", "/api/v1/devices/me", sessionCookie, "")
 	if w.Code != http.StatusUnauthorized {
-		t.Errorf("me after revoke: %d, want 401", w.Code)
+		t.Errorf("me after self disconnect: %d, want 401", w.Code)
+	}
+
+	// Host revokes the remaining device -> /me 401 immediately.
+	hostToken, err := hostAuth.Setup("1234")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("DELETE", "/api/v1/devices/"+device2.ID, nil)
+	req.AddCookie(&http.Cookie{Name: handler.HostCookie, Value: hostToken})
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("host revoke: %d %s", w.Code, w.Body)
+	}
+	w, _ = doJSON(t, r, "GET", "/api/v1/devices/me", cookie2, "")
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("me after host revoke: %d, want 401", w.Code)
 	}
 }

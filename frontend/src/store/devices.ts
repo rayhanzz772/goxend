@@ -83,7 +83,11 @@ export const useDevicesStore = create<DevicesState>((set, get) => ({
   revoke: async (id) => {
     try {
       await deleteDevice(id)
-      set((s) => ({ devices: s.devices.filter((d) => d.id !== id) }))
+      set((s) =>
+        s.me?.id === id
+          ? { devices: s.devices.filter((d) => d.id !== id), me: null, revoked: true }
+          : { devices: s.devices.filter((d) => d.id !== id) },
+      )
     } catch (e) {
       set({ error: e instanceof Error ? e.message : 'failed to revoke device' })
     }

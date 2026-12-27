@@ -23,12 +23,13 @@ func Primary(candidates []string) string {
 func Candidates() []string {
 	var sources []ifaceSource
 	if ifaces, err := net.Interfaces(); err == nil {
+		descs := ifaceDescriptions()
 		for _, ifc := range ifaces {
 			addrs, err := ifc.Addrs()
 			if err != nil {
 				continue
 			}
-			src := ifaceSource{name: ifc.Name, flags: ifc.Flags}
+			src := ifaceSource{name: ifc.Name, desc: descs[ifc.Index], flags: ifc.Flags}
 			for _, a := range addrs {
 				if ipNet, ok := a.(*net.IPNet); ok {
 					src.ips = append(src.ips, ipNet.IP.String())
@@ -42,6 +43,7 @@ func Candidates() []string {
 
 type ifaceSource struct {
 	name  string
+	desc  string
 	flags net.Flags
 	ips   []string
 }
@@ -60,7 +62,7 @@ func selectCandidates(routeIP string, sources []ifaceSource) []string {
 		if src.flags&net.FlagUp == 0 || src.flags&(net.FlagLoopback|net.FlagPointToPoint) != 0 {
 			continue
 		}
-		if isVirtualName(src.name) {
+		if isVirtualName(src.name) || isVirtualName(src.desc) {
 			continue
 		}
 		for _, s := range src.ips {

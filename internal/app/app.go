@@ -93,19 +93,16 @@ func Run() error {
 		})
 	})
 
-	// TLS 1.3 (AES-256-GCM) with a self-signed certificate stored beside state.json.
-	var certMgr *cert.Manager
-	if cfg.TLS {
-		mgr, err := cert.LoadOrCreate(filepath.Dir(cfg.StatePath), discovery.Candidates())
-		if err != nil {
-			return fmt.Errorf("tls certificate: %w", err)
-		}
-		certMgr = mgr
-		if err := windows.InstallTrustedCert(mgr.CertPEM()); err != nil {
-			logger.Warn("could not install trusted certificate", "error", err)
-		}
-		logger.Info("tls ready", "fingerprint", mgr.Fingerprint())
+	// TLS is mandatory (AES-256-GCM, cert.TLSConfig) so file names, contents,
+	// and auth tokens are encrypted in transit; there is no plaintext mode.
+	certMgr, err := cert.LoadOrCreate(filepath.Dir(cfg.StatePath), discovery.Candidates())
+	if err != nil {
+		return fmt.Errorf("tls certificate: %w", err)
 	}
+	if err := windows.InstallTrustedCert(certMgr.CertPEM()); err != nil {
+		logger.Warn("could not install trusted certificate", "error", err)
+	}
+	logger.Info("tls ready", "fingerprint", certMgr.Fingerprint())
 
 	hostAuth := service.NewHostAuth(repo, cfg.SessionTTL)
 	if cfg.HostPIN != "" && !hostAuth.PINSet() {
@@ -126,12 +123,10 @@ func Run() error {
 		Actor:     middleware.Actor(deviceSvc, hostAuth),
 	}
 	httpServer := server.New(cfg, logger, deps, staticFS)
-	if certMgr != nil {
-		httpServer.TLSConfig = certMgr.TLSConfig()
-		// HTTP/2 in Go requires an AES-128 cipher suite, which would break the
-		// AES-256 pin; the UI and WebSocket run fine over HTTP/1.1.
-		httpServer.TLSNextProto = map[string]func(*http.Server, *tls.Conn, http.Handler){}
-	}
+	httpServer.TLSConfig = certMgr.TLSConfig()
+	// HTTP/2 in Go requires an AES-128 cipher suite, which would break the
+	// AES-256 pin; the UI and WebSocket run fine over HTTP/1.1.
+	httpServer.TLSNextProto = map[string]func(*http.Server, *tls.Conn, http.Handler){}
 
 	if cfg.MDNS {
 		adv := discovery.NewZeroconf(cfg.AppName, cfg.Port, cfg.AppVersion, logger)
@@ -143,12 +138,10 @@ func Run() error {
 	}
 
 	watcher := discovery.NewWatcher(5*time.Second, func(ips []string) {
-		if certMgr != nil {
-			if err := certMgr.EnsureForIPs(ips); err != nil {
-				logger.Warn("certificate rotation failed", "error", err)
-			} else {
-				logger.Info("tls certificate ready", "fingerprint", certMgr.Fingerprint())
-			}
+		if err := certMgr.EnsureForIPs(ips); err != nil {
+			logger.Warn("certificate rotation failed", "error", err)
+		} else {
+			logger.Info("tls certificate ready", "fingerprint", certMgr.Fingerprint())
 		}
 		urls := advertiseURLs(cfg, ips)
 		logger.Info("network changed", "advertise_urls", urls)
@@ -161,11 +154,7 @@ func Run() error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		if certMgr != nil {
-			errCh <- httpServer.ListenAndServeTLS("", "")
-		} else {
-			errCh <- httpServer.ListenAndServe()
-		}
+		errCh <- httpServer.ListenAndServeTLS("", "")
 	}()
 
 	logger.Info("server starting", "name", cfg.AppName, "version", cfg.AppVersion, "addr", cfg.Addr(), "advertise_url", advertiseBaseURL(cfg))
@@ -275,10 +264,7 @@ func waitReady(ctx context.Context, port int, errCh <-chan error) error {
 }
 
 func scheme(cfg config.Config) string {
-	if cfg.TLS {
-		return "https"
-	}
-	return "http"
+	return "https"
 }
 
 func pairingHandler(cfg config.Config, pairingSvc *service.PairingService, certMgr *cert.Manager) *handler.Pairing {

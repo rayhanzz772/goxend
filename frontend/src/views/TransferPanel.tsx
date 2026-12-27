@@ -59,6 +59,11 @@ export default function TransferPanel({
 
   const [recipientID, setRecipientID] = useState('')
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const clearSelectedFiles = () => {
+    setSelectedFiles([])
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
   const [tab, setTab] = useState('active')
   const repickRefs = useRef<Record<string, HTMLInputElement | null>>({})
 
@@ -123,15 +128,15 @@ export default function TransferPanel({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-nowrap items-stretch gap-2">
             {!history && t.status === 'pending' && isRecipient && (
               <>
-                <Button size="sm" onClick={() => void accept(t.id)}>
+                <Button size="sm" className="min-w-0 flex-1 shrink" onClick={() => void accept(t.id)}>
                   <Check aria-hidden="true" /> Accept
                 </Button>
                 <Confirm
                   trigger={
-                    <Button size="sm" variant="outline">
+                    <Button size="sm" variant="outline" className="min-w-0 flex-1 shrink">
                       Reject
                     </Button>
                   }
@@ -144,7 +149,7 @@ export default function TransferPanel({
             )}
             {!history && t.status === 'accepted' && isSender && (
               files[t.id] ? (
-                <Button size="sm" onClick={() => void uploadNow(t.id)} disabled={uploadingID === t.id}>
+                <Button size="sm" className="min-w-0 flex-1 shrink" onClick={() => void uploadNow(t.id)} disabled={uploadingID === t.id}>
                   <Upload aria-hidden="true" /> {uploadingID === t.id ? 'Uploading' : 'Upload file'}
                 </Button>
               ) : (
@@ -163,28 +168,28 @@ export default function TransferPanel({
                       }
                     }}
                   />
-                  <Button size="sm" onClick={() => repickRefs.current[t.id]?.click()}>
+                  <Button size="sm" className="min-w-0 flex-1 shrink" onClick={() => repickRefs.current[t.id]?.click()}>
                     <Upload aria-hidden="true" /> Select file to upload
                   </Button>
                 </>
               )
             )}
             {t.status === 'completed' && isRecipient && (
-              <Button size="sm" asChild>
+              <Button size="sm" asChild className="min-w-0 flex-1 shrink">
                 <a href={transferContentURL(t.id)} download={t.file_name}>
                   <Download aria-hidden="true" /> Download
                 </a>
               </Button>
             )}
             {t.status === 'failed' && isSender && files[t.id] && (
-              <Button size="sm" variant="secondary" onClick={() => void sendFile(t.recipient_id, files[t.id])}>
+              <Button size="sm" variant="secondary" className="min-w-0 flex-1 shrink" onClick={() => void sendFile(t.recipient_id, files[t.id])}>
                 <RotateCcw aria-hidden="true" /> Retry with same file
               </Button>
             )}
             {!history && (t.status === 'pending' || t.status === 'accepted' || t.status === 'transferring') && (
               <Confirm
                 trigger={
-                  <Button size="sm" variant="outline">
+                  <Button size="sm" variant="outline" className="min-w-0 flex-1 shrink">
                     <X aria-hidden="true" /> Cancel
                   </Button>
                 }
@@ -283,10 +288,18 @@ export default function TransferPanel({
           )}
 
           <div className="min-w-0">
-            <label htmlFor="send-file" className="mb-1 block font-sans text-sm font-bold">
-              Files
-            </label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label htmlFor="send-file" className="font-sans text-sm font-bold">
+                Files
+              </label>
+              {selectedFiles.length > 0 && (
+                <Button size="sm" variant="outline" aria-label="Clear selected files" onClick={clearSelectedFiles}>
+                  <X aria-hidden="true" /> Clear
+                </Button>
+              )}
+            </div>
             <Input
+              ref={fileInputRef}
               id="send-file"
               type="file"
               multiple
@@ -305,7 +318,11 @@ export default function TransferPanel({
                       size="sm"
                       variant="outline"
                       aria-label={`Remove ${f.name}`}
-                      onClick={() => setSelectedFiles((prev) => prev.filter((_, j) => j !== i))}
+                      onClick={() => {
+                        const next = selectedFiles.filter((_, j) => j !== i)
+                        setSelectedFiles(next)
+                        if (next.length === 0 && fileInputRef.current) fileInputRef.current.value = ''
+                      }}
                     >
                       <X aria-hidden="true" />
                     </Button>
@@ -322,7 +339,7 @@ export default function TransferPanel({
               if (selectedFiles.length === 0) return
               const target = isHost ? effectiveRecipientID : 'host'
               const filesToSend = selectedFiles
-              setSelectedFiles([])
+              clearSelectedFiles()
               void (async () => {
                 for (const f of filesToSend) {
                   await sendFile(target, f)

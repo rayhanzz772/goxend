@@ -45,6 +45,7 @@ Section "Install"
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\GoXend" "NoRepair" 1
 
   nsExec::ExecToLog 'powershell -NoProfile -NonInteractive -Command "New-NetFirewallRule -DisplayName ${FIREWALLRULE} -Direction Inbound -LocalPort 8787 -Protocol TCP -Action Allow -Profile Any -ErrorAction SilentlyContinue"'
+  nsExec::ExecToLog 'powershell -NoProfile -NonInteractive -Command "Get-NetFirewallRule -Direction Inbound -Action Block -ErrorAction SilentlyContinue | Where-Object { (Get-NetFirewallApplicationFilter -AssociatedNetFirewallRule $$_ -ErrorAction SilentlyContinue).Program -match ${EXENAME} } | Remove-NetFirewallRule -ErrorAction SilentlyContinue"'
 SectionEnd
 
 Section "Uninstall"

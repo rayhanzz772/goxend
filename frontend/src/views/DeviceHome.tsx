@@ -65,7 +65,7 @@ export default function DeviceHome() {
           description="The host removes this pairing. You will need to scan a new QR code to reconnect."
           confirmLabel="Disconnect"
           onConfirm={() => {
-            void revoke(me.id).then(() => window.location.reload())
+            void revoke(me.id)
           }}
         />
       </header>
